@@ -18,6 +18,7 @@ package zx.azenith.ui.util
 
 import android.content.Context
 import android.provider.Settings
+import androidx.compose.ui.MotionDurationScale
 
 /**
  * View animators multiply their duration by the system "Animator duration scale".
@@ -33,4 +34,16 @@ object FixedMotion {
         if (scale <= 0f) return baseMs
         return (baseMs / scale).toLong().coerceAtLeast(1L)
     }
+}
+
+/**
+ * Compose counterpart of [FixedMotion.fixedAnimDuration]: installing this element
+ * (scaleFactor 1f) in an animation coroutine's context replaces the system
+ * MotionDurationScale the Recomposer propagates from "Animator duration scale", so
+ * `tween`/`spring` durations (and spring frame stepping) always run at 1x, while plain
+ * coroutine `delay()` — which was never scaled — stays in sync with them. At system
+ * scale 0 the motion still plays instead of finishing on the next frame.
+ */
+val FixedMotionDurationScale: MotionDurationScale = object : MotionDurationScale {
+    override val scaleFactor: Float = 1f
 }
