@@ -81,6 +81,7 @@ import zx.azenith.ui.viewmodel.StartupStage
 
 
 private const val LAUNCH_SPACE_SHARED_KEY = "home_launch_azenith_space_shared"
+private const val PROFILE_DIALOG_SHARED_KEY = "home_profile_dialog_shared"
 
 @Composable
 fun HomeScreen(viewModel: HomeViewModel = viewModel()) {
@@ -276,20 +277,25 @@ fun HomeScreen(viewModel: HomeViewModel = viewModel()) {
                                 modifier = Modifier.weight(1f).fillMaxHeight(),
                                 horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
-                                InfoTile(
+                                SharedProfileTile(
                                     modifier = Modifier
                                         .weight(1f)
                                         .fillMaxHeight()
                                         .then(profileTileModifier),
-                                    icon = Icons.Rounded.Token,
-                                    label = stringResource(R.string.current_profile),
-                                    value = stringResource(uiState.currentProfileRes),
-                                    highlight = (uiState.currentProfileRes != R.string.status_initializing),
-                                    showArrow = uiState.autoMode == "0",
-                                    isLoading = uiState.isProfileApplying,
-                                    horizontalNav = HorizontalNav.PASS_BOTH,
-                                    expandIconBox = true
-                                ) { if (uiState.autoMode == "0") showProfileDialog = true }
+                                    hidden = showProfileDialog
+                                ) { tileModifier ->
+                                    InfoTile(
+                                        modifier = tileModifier,
+                                        icon = Icons.Rounded.Token,
+                                        label = stringResource(R.string.current_profile),
+                                        value = stringResource(uiState.currentProfileRes),
+                                        highlight = (uiState.currentProfileRes != R.string.status_initializing),
+                                        showArrow = uiState.autoMode == "0",
+                                        isLoading = uiState.isProfileApplying,
+                                        horizontalNav = HorizontalNav.PASS_BOTH,
+                                        expandIconBox = true
+                                    ) { if (uiState.autoMode == "0") showProfileDialog = true }
+                                }
 
                                 InfoTile(
                                     modifier = Modifier.weight(1f).fillMaxHeight(),
@@ -398,19 +404,24 @@ fun HomeScreen(viewModel: HomeViewModel = viewModel()) {
                                 .height(IntrinsicSize.Max),
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            InfoTile(
+                            SharedProfileTile(
                                 modifier = Modifier
                                     .weight(1f)
                                     .fillMaxHeight()
                                     .then(profileTileModifier),
-                                icon = Icons.Rounded.Token,
-                                label = stringResource(R.string.current_profile),
-                                value = stringResource(uiState.currentProfileRes),
-                                highlight = (uiState.currentProfileRes != R.string.status_initializing),
-                                showArrow = uiState.autoMode == "0",
-                                isLoading = uiState.isProfileApplying,
-                                horizontalNav = HorizontalNav.BLOCK_LEFT
-                            ) { if (uiState.autoMode == "0") showProfileDialog = true }
+                                hidden = showProfileDialog
+                            ) { tileModifier ->
+                                InfoTile(
+                                    modifier = tileModifier,
+                                    icon = Icons.Rounded.Token,
+                                    label = stringResource(R.string.current_profile),
+                                    value = stringResource(uiState.currentProfileRes),
+                                    highlight = (uiState.currentProfileRes != R.string.status_initializing),
+                                    showArrow = uiState.autoMode == "0",
+                                    isLoading = uiState.isProfileApplying,
+                                    horizontalNav = HorizontalNav.BLOCK_LEFT
+                                ) { if (uiState.autoMode == "0") showProfileDialog = true }
+                            }
 
                             InfoTile(
                                 modifier = Modifier.weight(1f).fillMaxHeight(),
@@ -494,6 +505,7 @@ fun HomeScreen(viewModel: HomeViewModel = viewModel()) {
             show = showProfileDialog,
             onDismiss = { showProfileDialog = false },
             origin = profileDialogOrigin.origin,
+            sharedKey = PROFILE_DIALOG_SHARED_KEY,
             currentProfile = uiState.currentProfileValue,
             onProfile = { profileReason ->
                 viewModel.applyProfile(profileReason) {
@@ -522,6 +534,40 @@ private fun rootTone(state: RootStatusState) = when (state) {
     RootStatusState.Checking -> InfoTileTone.Neutral
     RootStatusState.Granted -> InfoTileTone.Good
     RootStatusState.NotGranted -> InfoTileTone.Bad
+}
+
+@Composable
+private fun SharedProfileTile(
+    modifier: Modifier,
+    hidden: Boolean,
+    content: @Composable (Modifier) -> Unit
+) {
+    val sharedScope = LocalSharedTransitionScope.current
+    Box(modifier = modifier) {
+        AnimatedVisibility(
+            visible = !hidden,
+            enter = fadeIn(animationSpec = tween(180)),
+            exit = fadeOut(animationSpec = tween(120)),
+            modifier = Modifier.fillMaxSize()
+        ) {
+            val tileShape = azShape(26.dp)
+            val sharedTileModifier = if (sharedScope != null) {
+                with(sharedScope) {
+                    Modifier.sharedBounds(
+                        sharedContentState = rememberSharedContentState(key = PROFILE_DIALOG_SHARED_KEY),
+                        animatedVisibilityScope = this@AnimatedVisibility,
+                        enter = fadeIn(animationSpec = tween(180)),
+                        exit = fadeOut(animationSpec = tween(120)),
+                        zIndexInOverlay = if (hidden) 2f else 0f,
+                        clipInOverlayDuringTransition = OverlayClip(tileShape)
+                    )
+                }
+            } else {
+                Modifier
+            }
+            content(Modifier.fillMaxSize().then(sharedTileModifier))
+        }
+    }
 }
 
 @Composable
