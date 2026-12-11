@@ -78,6 +78,7 @@ import zx.azenith.ui.component.GamepadDirectionRepeat
 import zx.azenith.ui.component.GamepadStickScroll
 import zx.azenith.ui.util.AudioUtil
 import zx.azenith.ui.util.BgmManager
+import zx.azenith.ui.util.FixedMotionDurationScale
 
 private const val TAG = "GameLaunch"
 
@@ -568,7 +569,10 @@ class GameLaunchController {
         }
         val shapesTotalMs = SHAPES_FLYOUT_DURATION_MS + SHAPES_MAX_STAGGER_MS
 
-        activeJob = scope.launch {
+        // FixedMotionDurationScale keeps every tween below at 1x regardless of the system
+        // "Animator duration scale" (0.5x/1.5x/2x/off), matching the unscaled delay()s that
+        // gate the phases; the caller's rememberCoroutineScope would otherwise scale them.
+        activeJob = scope.launch(FixedMotionDurationScale) {
             try {
                 resetChannels()
                 coroutineScope {
@@ -650,7 +654,7 @@ class GameLaunchController {
         BgmManager.restoreFromLaunch(RECOVERY_FADE_MS.toLong())
 
         if (recoveryJob?.isActive == true) return
-        recoveryJob = scope.launch {
+        recoveryJob = scope.launch(FixedMotionDurationScale) {
             val spec = tween<Float>(RECOVERY_FADE_MS, easing = FastOutSlowInEasing)
             launch { contentFadeAnim.animateTo(0f, spec) }
             launch { shapesElapsedMsAnim.animateTo(0f, spec) }
