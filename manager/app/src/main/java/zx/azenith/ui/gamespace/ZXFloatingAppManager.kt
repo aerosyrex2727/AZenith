@@ -1638,7 +1638,7 @@ class ZXFloatingAppManager(
         if (animate && abs(params.x - targetX) > 2) {
             val startX = params.x
             snapAnimator = ValueAnimator.ofInt(startX, targetX).apply {
-                duration = 180L
+                duration = zx.azenith.ui.util.FixedMotion.fixedAnimDuration(context, 180L)
                 interpolator = DecelerateInterpolator()
                 addUpdateListener { anim ->
                     params.x = anim.animatedValue as Int

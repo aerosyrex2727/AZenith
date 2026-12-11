@@ -467,10 +467,6 @@ class GameLaunchController {
     @Volatile
     var isActivityPaused: Boolean = false
 
-    private fun animatorDurationScale(context: Context): Float = runCatching {
-        Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
-    }.getOrDefault(1f)
-
     private fun wallpaperEnabled(context: Context): Boolean {
         val prefs = context.getSharedPreferences(SETTINGS_PREFS, Context.MODE_PRIVATE)
         return prefs.getBoolean(WALLPAPER_ENABLED_PREF, prefs.getBoolean(LEGACY_WALLPAPER_ENABLED_PREF, true))
@@ -531,7 +527,7 @@ class GameLaunchController {
     ) {
         if (isRunning) return
 
-        val skipVisuals = !isGameLaunchTransitionEnabled(context) || animatorDurationScale(context) <= 0f
+        val skipVisuals = !isGameLaunchTransitionEnabled(context)
         lockInput(true)
         isActivityPaused = false
         activeJob?.cancel()
