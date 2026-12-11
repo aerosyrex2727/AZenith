@@ -219,7 +219,7 @@ class MainActivity : ComponentActivity() {
             splashScreen.setOnExitAnimationListener { splashView ->
                 splashView.animate()
                     .alpha(0f)
-                    .setDuration(180L)
+                    .setDuration(zx.azenith.ui.util.FixedMotion.fixedAnimDuration(this, 180L))
                     .setInterpolator(android.view.animation.DecelerateInterpolator())
                     .withEndAction { splashView.remove() }
                     .start()
