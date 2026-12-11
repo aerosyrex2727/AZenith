@@ -1320,7 +1320,7 @@ class ZXSidePanelService : Service(), LifecycleOwner, ViewModelStoreOwner, Saved
 
         try {
             // Fade in sidepanel, crosshair, and live monitor when they appear
-            val fadeDuration = 450L
+            val fadeDuration = zx.azenith.ui.util.FixedMotion.fixedAnimDuration(this, 450L)
             mainContainer.alpha = 0f
             chView.alpha = 0f
             hView.alpha = 0f
