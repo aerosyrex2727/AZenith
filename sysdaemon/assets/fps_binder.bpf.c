@@ -16,10 +16,11 @@
  */
 
 // Kernel side of the binder-tracepoint fps source. Records the focused
-// app's one-way binder transactions to SurfaceFlinger (sender tgid in
-// TARGETS, to_proc == CONFIG[0], any code); userspace counts the per-frame
-// class and logs the (code, flags) histogram while diagnosing which class
-// tracks the presented rate when the quick-settings shade is animated.
+// app's per-frame SurfaceComposer transactions by filtering the
+// binder_transaction tracepoint in-kernel: sender tgid in TARGETS,
+// to_proc == CONFIG[0] (surfaceflinger), code == CONFIG[1] (the class that
+// tracks the presented rate; the sibling per-vsync class doubles under the
+// quick-settings shade), TF_ONE_WAY set.
 // No userspace text is patched: this is a kernel tracepoint, so nothing in
 // the sender process's memory changes.
 
@@ -102,9 +103,11 @@ int fps_binder(void *ctx)
 
     u32 zero = 0;
     u32 *sf_tgid = bpf_map_lookup_elem(&CONFIG, &zero);
-    if (!sf_tgid || *sf_tgid == 0)
+    u32 one = 1;
+    u32 *code_cfg = bpf_map_lookup_elem(&CONFIG, &one);
+    if (!sf_tgid || !code_cfg || *sf_tgid == 0)
         return 0;
-    if (tp->to_proc != (int)*sf_tgid)
+    if (tp->to_proc != (int)*sf_tgid || tp->code != *code_cfg)
         return 0;
 
     struct binder_record *record = bpf_ringbuf_reserve(&RING_BUF, sizeof(*record), 0);

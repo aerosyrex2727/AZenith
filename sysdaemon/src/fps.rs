@@ -1496,12 +1496,6 @@ fn run_binder(forced: Option<Method>, frametime: &FrameTime) -> bool {
     let mut frames_since_attach = false;
     let mut healthy = false;
     let mut tracked = StreamTracker::new();
-    // Diagnostic: per-sender frame-event counts for the current window.
-    let mut sender_counts: HashMap<i32, u64> = HashMap::new();
-    // Diagnostic: per-(code, flags) counts from target senders this window.
-    let mut code_counts: HashMap<(u32, u32), u64> = HashMap::new();
-    // Diagnostic: interval buckets (us) for counted events this window.
-    let (mut iv_tiny, mut iv_mid, mut iv_frame, mut iv_long) = (0u64, 0u64, 0u64, 0u64);
     let mut window = Instant::now();
     let mut last_focus = Instant::now();
     let mut last_scan = Instant::now();
@@ -1546,11 +1540,6 @@ fn run_binder(forced: Option<Method>, frametime: &FrameTime) -> bool {
                     targets = pids;
                     sf_pid = now_sf;
                     tracked.reset();
-                    sender_counts.clear();
-                    iv_tiny = 0;
-                    iv_mid = 0;
-                    iv_frame = 0;
-                    iv_long = 0;
                     window = Instant::now();
                     frames_since_attach = false;
                     attached_at = if targets.is_empty() || sf_pid.is_none() {
@@ -1570,21 +1559,11 @@ fn run_binder(forced: Option<Method>, frametime: &FrameTime) -> bool {
         }
 
         let mut seen = false;
-        probe.drain(|ktime, sender, _to_proc, code, flags| {
-            if targets.contains(&(sender as i32)) {
+        probe.drain(|ktime, sender, _to_proc, code, _flags| {
+            if targets.contains(&(sender as i32)) && code == binder::FRAME_TRANSACTION_CODE {
                 seen = true;
-                *sender_counts.entry(sender as i32).or_insert(0) += 1;
-                *code_counts.entry((code, flags)).or_insert(0) += 1;
-                if code == binder::FRAME_TRANSACTION_CODE {
-                    if let Some(us) = tracked.on_event(ktime, u64::from(sender)) {
-                        match us {
-                            0..3_000 => iv_tiny += 1,
-                            3_000..12_000 => iv_mid += 1,
-                            12_000..25_000 => iv_frame += 1,
-                            _ => iv_long += 1,
-                        }
-                        frametime.add_interval_us(us);
-                    }
+                if let Some(us) = tracked.on_event(ktime, u64::from(sender)) {
+                    frametime.add_interval_us(us);
                 }
             }
         });
@@ -1604,35 +1583,6 @@ fn run_binder(forced: Option<Method>, frametime: &FrameTime) -> bool {
                 let fps = (fps_frames as f32 / elapsed.as_secs_f32()).round() as i64;
                 let _ = publish(fps);
                 frametime.publish_source("binder");
-            }
-            let iv_total = iv_tiny + iv_mid + iv_frame + iv_long;
-            if iv_total > 0 && (iv_tiny * 10 > iv_total || fps_frames > 90) {
-                info!(
-                    "binder intervals: <3ms={} 3-12ms={} 12-25ms={} >25ms={}",
-                    iv_tiny, iv_mid, iv_frame, iv_long
-                );
-            }
-            iv_tiny = 0;
-            iv_mid = 0;
-            iv_frame = 0;
-            iv_long = 0;
-            if sender_counts.len() > 1 {
-                let mut top: Vec<(i32, u64)> = sender_counts.iter().map(|(&k, &v)| (k, v)).collect();
-                top.sort_by_key(|&(_, n)| std::cmp::Reverse(n));
-                let parts: Vec<String> =
-                    top.iter().take(4).map(|&(pid, n)| format!("{pid}={n}")).collect();
-                info!("binder senders: {}", parts.join(" "));
-            }
-            sender_counts.clear();
-            if !code_counts.is_empty() {
-                let mut top: Vec<((u32, u32), u64)> = code_counts.drain().collect();
-                top.sort_by_key(|&(_, n)| std::cmp::Reverse(n));
-                let parts: Vec<String> = top
-                    .iter()
-                    .take(6)
-                    .map(|&((code, flags), n)| format!("code={code} flags={flags:#x} n={n}"))
-                    .collect();
-                info!("binder tx codes: {}", parts.join(" "));
             }
             window = Instant::now();
         }
@@ -1686,8 +1636,10 @@ mod binder {
     const OBJECT: &[u8] = aya::include_bytes_aligned!("../assets/fps_binder.bpf.o");
     const PROGRAM: &str = "fps_binder";
     /// Per-frame SurfaceComposer transaction code observed on BLAST
-    /// pipelines (one-way, alongside a sibling class at the same rate).
-    pub(super) const FRAME_TRANSACTION_CODE: u32 = 3;
+    /// pipelines. Its sibling class (code 3) tracks the producer/vsync rate
+    /// and doubles while the quick-settings shade is animated; this class
+    /// stays at the presented rate.
+    pub(super) const FRAME_TRANSACTION_CODE: u32 = 8;
     pub(super) struct BinderProbe {
         bpf: Ebpf,
         ring: RingBuf<MapData>,
