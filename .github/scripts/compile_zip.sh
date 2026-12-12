@@ -52,10 +52,8 @@ mkdir -p mainfiles/system/bin
 # Ambil binari Rust berdasarkan RUST_PROFILE (debug / release)
 cp archdaemon/target/aarch64-linux-android/$RUST_PROFILE/azenith-service mainfiles/libs/arm64-v8a/sys.azenith-service 2>/dev/null || true
 cp archdaemon/target/armv7-linux-androideabi/$RUST_PROFILE/azenith-service mainfiles/libs/armeabi-v7a/sys.azenith-service 2>/dev/null || true
-cp thermalcore/target/aarch64-linux-android/$RUST_PROFILE/rianixia-thermalcore mainfiles/libs/arm64-v8a/sys.azenith-rianixiathermalcore 2>/dev/null || true
 cp sysdaemon/target/aarch64-linux-android/$RUST_PROFILE/azenith-appmonitoring mainfiles/libs/arm64-v8a/sys.azenith-appmonitoring 2>/dev/null || true
 
-cp thermalcore/target/armv7-linux-androideabi/$RUST_PROFILE/rianixia-thermalcore mainfiles/libs/armeabi-v7a/sys.azenith-rianixiathermalcore 2>/dev/null || true
 cp sysdaemon/target/armv7-linux-androideabi/$RUST_PROFILE/azenith-appmonitoring mainfiles/libs/armeabi-v7a/sys.azenith-appmonitoring 2>/dev/null || true
 
 # Other Files

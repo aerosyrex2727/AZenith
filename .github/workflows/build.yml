@@ -16,7 +16,6 @@ on:
       - "archdaemon/**"
       - "sysdaemon/**"
       - "mainfiles/**"
-      - "thermalcore/**"
       - "azenithApplist.json"
       - "version"
       - "version_type"
@@ -80,9 +79,6 @@ jobs:
           - name: Daemon
             dir: archdaemon
             bin: azenith-service
-          - name: AZenith Thermalcore
-            dir: thermalcore
-            bin: rianixia-thermalcore
     steps:
       - name: Checkout
         uses: actions/checkout@v6.0.2
@@ -395,12 +391,6 @@ jobs:
           name: rust-archdaemon
           path: archdaemon/target
 
-      - name: Download Thermalcore
-        uses: actions/download-artifact@v4
-        with:
-          name: rust-thermalcore
-          path: thermalcore/target
-
       - name: Download Binder Monitor
         uses: actions/download-artifact@v4
         with:
@@ -415,7 +405,7 @@ jobs:
 
       - name: Restore Executable Permissions
         run: |
-          find archdaemon/target thermalcore/target sysdaemon/target -type f -exec chmod +x {} +
+          find archdaemon/target sysdaemon/target -type f -exec chmod +x {} +
 
       - name: Compile Flashable Zip
         id: compileZip
