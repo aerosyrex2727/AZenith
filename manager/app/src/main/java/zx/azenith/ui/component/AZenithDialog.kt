@@ -74,6 +74,7 @@ import dev.chrisbanes.haze.blur.hazeBlur
 import zx.azenith.ui.theme.ACCENT_TINT_BLUR
 import zx.azenith.ui.theme.accentTint
 import zx.azenith.ui.theme.azShape
+import zx.azenith.ui.util.FixedMotion
 
 /**
  * The one dialog shell. Every dialog in the app goes through here, so motion, layout and the
@@ -259,12 +260,12 @@ fun AZenithDialog(
                 visible = visible,
                 enter = when {
                     !dialogsAnimated -> EnterTransition.None
-                    useSharedBounds -> fadeIn(animationSpec = tween(180))
+                    useSharedBounds -> fadeIn(animationSpec = tween(FixedMotion.fixedTweenDurationMs(context, 180)))
                     else -> Motion.cardEnterFrom(cardOrigin)
                 },
                 exit = when {
                     !dialogsAnimated -> ExitTransition.None
-                    useSharedBounds -> fadeOut(animationSpec = tween(150))
+                    useSharedBounds -> fadeOut(animationSpec = tween(FixedMotion.fixedTweenDurationMs(context, 150)))
                     else -> Motion.cardExitTo(cardOrigin)
                 }
             ) {
@@ -274,8 +275,9 @@ fun AZenithDialog(
                         Modifier.sharedBounds(
                             sharedContentState = rememberSharedContentState(key = sharedKey),
                             animatedVisibilityScope = this@AnimatedVisibility,
-                            enter = fadeIn(animationSpec = tween(180)),
-                            exit = fadeOut(animationSpec = tween(150)),
+                            enter = fadeIn(animationSpec = tween(FixedMotion.fixedTweenDurationMs(context, 180))),
+                            exit = fadeOut(animationSpec = tween(FixedMotion.fixedTweenDurationMs(context, 150))),
+                            boundsTransform = FixedMotion.fixedBoundsTransform(context),
                             zIndexInOverlay = if (visible) 2f else 0f,
                             clipInOverlayDuringTransition = OverlayClip(cardShape)
                         )

@@ -657,8 +657,8 @@ fun TweakScreen(
                         ) {
                             androidx.compose.animation.AnimatedVisibility(
                                 visible = !showRefreshRateDialog,
-                                enter = fadeIn(animationSpec = tween(180)),
-                                exit = fadeOut(animationSpec = tween(120)),
+                                enter = fadeIn(animationSpec = tween(FixedMotion.fixedTweenDurationMs(context, 180))),
+                                exit = fadeOut(animationSpec = tween(FixedMotion.fixedTweenDurationMs(context, 120))),
                                 modifier = Modifier.fillMaxSize()
                             ) {
                                 val tileShape = azShape(26.dp)
@@ -667,8 +667,9 @@ fun TweakScreen(
                                         Modifier.sharedBounds(
                                             sharedContentState = rememberSharedContentState(key = refreshRateSharedKey),
                                             animatedVisibilityScope = this@AnimatedVisibility,
-                                            enter = fadeIn(animationSpec = tween(180)),
-                                            exit = fadeOut(animationSpec = tween(120)),
+                                            enter = fadeIn(animationSpec = tween(FixedMotion.fixedTweenDurationMs(context, 180))),
+                                            exit = fadeOut(animationSpec = tween(FixedMotion.fixedTweenDurationMs(context, 120))),
+                                            boundsTransform = FixedMotion.fixedBoundsTransform(context),
                                             zIndexInOverlay = if (showRefreshRateDialog) 2f else 0f,
                                             clipInOverlayDuringTransition = OverlayClip(tileShape)
                                         )
@@ -703,8 +704,8 @@ fun TweakScreen(
                         ) {
                             androidx.compose.animation.AnimatedVisibility(
                                 visible = !showRendererDialog,
-                                enter = fadeIn(animationSpec = tween(180)),
-                                exit = fadeOut(animationSpec = tween(120)),
+                                enter = fadeIn(animationSpec = tween(FixedMotion.fixedTweenDurationMs(context, 180))),
+                                exit = fadeOut(animationSpec = tween(FixedMotion.fixedTweenDurationMs(context, 120))),
                                 modifier = Modifier.fillMaxSize()
                             ) {
                                 val tileShape = azShape(26.dp)
@@ -713,8 +714,9 @@ fun TweakScreen(
                                         Modifier.sharedBounds(
                                             sharedContentState = rememberSharedContentState(key = rendererSharedKey),
                                             animatedVisibilityScope = this@AnimatedVisibility,
-                                            enter = fadeIn(animationSpec = tween(180)),
-                                            exit = fadeOut(animationSpec = tween(120)),
+                                            enter = fadeIn(animationSpec = tween(FixedMotion.fixedTweenDurationMs(context, 180))),
+                                            exit = fadeOut(animationSpec = tween(FixedMotion.fixedTweenDurationMs(context, 120))),
+                                            boundsTransform = FixedMotion.fixedBoundsTransform(context),
                                             zIndexInOverlay = if (showRendererDialog) 2f else 0f,
                                             clipInOverlayDuringTransition = OverlayClip(tileShape)
                                         )

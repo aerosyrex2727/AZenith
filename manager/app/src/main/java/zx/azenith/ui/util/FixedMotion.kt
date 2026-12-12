@@ -18,7 +18,11 @@ package zx.azenith.ui.util
 
 import android.content.Context
 import android.provider.Settings
+import androidx.compose.animation.BoundsTransform
+import androidx.compose.animation.core.VisibilityThreshold
+import androidx.compose.animation.core.spring
 import androidx.compose.ui.MotionDurationScale
+import androidx.compose.ui.geometry.Rect
 
 /**
  * View animators multiply their duration by the system "Animator duration scale".
@@ -33,6 +37,48 @@ object FixedMotion {
         val scale = systemScale(context)
         if (scale <= 0f) return baseMs
         return (baseMs / scale).toLong().coerceAtLeast(1L)
+    }
+
+    /** Current system "Animator duration scale" (1f when unset/unreadable). */
+    fun systemDurationScale(context: Context): Float = systemScale(context)
+
+    /**
+     * Spec-side compensation for declarative animations (shared bounds fades, bounds
+     * springs) whose specs run in the composition context, where [FixedMotionDurationScale]
+     * cannot be installed. Compose evaluates a spec at `playTime = elapsed / systemScale`,
+     * so a tween of `baseMs / systemScale` finishes after exactly `baseMs` real time.
+     * At system scale 0 Compose jumps to the end regardless of any spec; the base value
+     * is returned unchanged (that case can only be fixed at the coroutine-context level).
+     */
+    fun fixedTweenDurationMs(context: Context, baseMs: Int): Int {
+        val scale = systemScale(context)
+        if (scale <= 0f) return baseMs
+        return (baseMs / scale).toInt().coerceAtLeast(1)
+    }
+
+    /**
+     * Spring counterpart of [fixedTweenDurationMs]: a spring's trajectory depends on
+     * `omega * playTime`, and playTime advances at `1 / systemScale` of real time, so
+     * scaling stiffness (omega^2) by `systemScale^2` reproduces the intended trajectory
+     * in real time. Damping ratio and visibility threshold are scale-free, unchanged.
+     */
+    fun fixedSpringStiffness(context: Context, baseStiffness: Float): Float {
+        val scale = systemScale(context)
+        if (scale <= 0f) return baseStiffness
+        return baseStiffness * scale * scale
+    }
+
+    /**
+     * Drop-in replacement for the default `sharedBounds` bounds transform
+     * (`SharedTransitionDefaults`: spring stiffness 400, no bounce, Rect visibility
+     * threshold) with the stiffness compensated by [fixedSpringStiffness], so the
+     * bounds morph keeps its designed timing at any system animator scale > 0.
+     */
+    fun fixedBoundsTransform(context: Context): BoundsTransform = BoundsTransform { _, _ ->
+        spring(
+            stiffness = fixedSpringStiffness(context, 400f),
+            visibilityThreshold = Rect.VisibilityThreshold
+        )
     }
 }
 

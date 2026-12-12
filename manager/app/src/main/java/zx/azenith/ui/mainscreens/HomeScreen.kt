@@ -73,6 +73,7 @@ import kotlinx.coroutines.launch
 import zx.azenith.R
 import zx.azenith.ui.component.*
 import zx.azenith.ui.gamespace.launchGameSpaceSeamless
+import zx.azenith.ui.util.FixedMotion
 import zx.azenith.ui.theme.azShape
 import zx.azenith.ui.theme.currentPersonalization
 import zx.azenith.ui.viewmodel.HomeViewModel
@@ -459,8 +460,8 @@ fun HomeScreen(viewModel: HomeViewModel = viewModel()) {
     RootAppDialog {
         AnimatedVisibility(
             visible = enteringGameSpace,
-            enter = fadeIn(animationSpec = tween(260)),
-            exit = fadeOut(animationSpec = tween(200)),
+            enter = fadeIn(animationSpec = tween(FixedMotion.fixedTweenDurationMs(context, 260))),
+            exit = fadeOut(animationSpec = tween(FixedMotion.fixedTweenDurationMs(context, 200))),
             modifier = Modifier.fillMaxSize()
         ) {
             val sharedOverlayModifier = if (sharedScope != null) {
@@ -468,8 +469,9 @@ fun HomeScreen(viewModel: HomeViewModel = viewModel()) {
                     Modifier.sharedBounds(
                         sharedContentState = rememberSharedContentState(key = LAUNCH_SPACE_SHARED_KEY),
                         animatedVisibilityScope = this@AnimatedVisibility,
-                        enter = fadeIn(animationSpec = tween(260)),
-                        exit = fadeOut(animationSpec = tween(200)),
+                        enter = fadeIn(animationSpec = tween(FixedMotion.fixedTweenDurationMs(context, 260))),
+                        exit = fadeOut(animationSpec = tween(FixedMotion.fixedTweenDurationMs(context, 200))),
+                        boundsTransform = FixedMotion.fixedBoundsTransform(context),
                         resizeMode = SharedTransitionScope.ResizeMode.RemeasureToBounds,
                         zIndexInOverlay = 3f
                     )
@@ -542,12 +544,13 @@ private fun SharedProfileTile(
     hidden: Boolean,
     content: @Composable (Modifier) -> Unit
 ) {
+    val context = LocalContext.current
     val sharedScope = LocalSharedTransitionScope.current
     Box(modifier = modifier) {
         AnimatedVisibility(
             visible = !hidden,
-            enter = fadeIn(animationSpec = tween(180)),
-            exit = fadeOut(animationSpec = tween(120)),
+            enter = fadeIn(animationSpec = tween(FixedMotion.fixedTweenDurationMs(context, 180))),
+            exit = fadeOut(animationSpec = tween(FixedMotion.fixedTweenDurationMs(context, 120))),
             modifier = Modifier.fillMaxSize()
         ) {
             val tileShape = azShape(26.dp)
@@ -556,8 +559,9 @@ private fun SharedProfileTile(
                     Modifier.sharedBounds(
                         sharedContentState = rememberSharedContentState(key = PROFILE_DIALOG_SHARED_KEY),
                         animatedVisibilityScope = this@AnimatedVisibility,
-                        enter = fadeIn(animationSpec = tween(180)),
-                        exit = fadeOut(animationSpec = tween(120)),
+                        enter = fadeIn(animationSpec = tween(FixedMotion.fixedTweenDurationMs(context, 180))),
+                        exit = fadeOut(animationSpec = tween(FixedMotion.fixedTweenDurationMs(context, 120))),
+                        boundsTransform = FixedMotion.fixedBoundsTransform(context),
                         zIndexInOverlay = if (hidden) 2f else 0f,
                         clipInOverlayDuringTransition = OverlayClip(tileShape)
                     )
@@ -577,6 +581,7 @@ private fun LaunchAZenithSpacePill(
     isEntering: Boolean,
     onClick: () -> Unit
 ) {
+    val context = LocalContext.current
     val colorScheme = MaterialTheme.colorScheme
     val sharedScope = LocalSharedTransitionScope.current
     val pillContentColor = if (isBlurEnabled) colorScheme.onSurface else colorScheme.onPrimaryContainer
@@ -584,16 +589,17 @@ private fun LaunchAZenithSpacePill(
 
     AnimatedVisibility(
         visible = !isEntering,
-        enter = fadeIn(animationSpec = tween(180)),
-        exit = fadeOut(animationSpec = tween(140))
+        enter = fadeIn(animationSpec = tween(FixedMotion.fixedTweenDurationMs(context, 180))),
+        exit = fadeOut(animationSpec = tween(FixedMotion.fixedTweenDurationMs(context, 140)))
     ) {
         val sharedPillModifier = if (sharedScope != null) {
             with(sharedScope) {
                 Modifier.sharedBounds(
                     sharedContentState = rememberSharedContentState(key = LAUNCH_SPACE_SHARED_KEY),
                     animatedVisibilityScope = this@AnimatedVisibility,
-                    enter = fadeIn(animationSpec = tween(220)),
-                    exit = fadeOut(animationSpec = tween(140)),
+                    enter = fadeIn(animationSpec = tween(FixedMotion.fixedTweenDurationMs(context, 220))),
+                    exit = fadeOut(animationSpec = tween(FixedMotion.fixedTweenDurationMs(context, 140))),
+                    boundsTransform = FixedMotion.fixedBoundsTransform(context),
                     resizeMode = SharedTransitionScope.ResizeMode.RemeasureToBounds,
                     clipInOverlayDuringTransition = OverlayClip(CircleShape),
                     zIndexInOverlay = if (isEntering) 0f else 2f
@@ -659,6 +665,7 @@ private fun LaunchAZenithSpaceCard(
     horizontalNav: HorizontalNav = HorizontalNav.BLOCK_BOTH,
     onClick: () -> Unit
 ) {
+    val context = LocalContext.current
     val colorScheme = MaterialTheme.colorScheme
     val sharedScope = LocalSharedTransitionScope.current
     val shape = currentPersonalization().widgetCorner(26.dp)
@@ -687,8 +694,8 @@ private fun LaunchAZenithSpaceCard(
 
     AnimatedVisibility(
         visible = !isEntering,
-        enter = fadeIn(animationSpec = tween(180)),
-        exit = fadeOut(animationSpec = tween(140)),
+        enter = fadeIn(animationSpec = tween(FixedMotion.fixedTweenDurationMs(context, 180))),
+        exit = fadeOut(animationSpec = tween(FixedMotion.fixedTweenDurationMs(context, 140))),
         modifier = modifier
     ) {
         val sharedCardModifier = if (sharedScope != null) {
@@ -696,8 +703,9 @@ private fun LaunchAZenithSpaceCard(
                 Modifier.sharedBounds(
                     sharedContentState = rememberSharedContentState(key = LAUNCH_SPACE_SHARED_KEY),
                     animatedVisibilityScope = this@AnimatedVisibility,
-                    enter = fadeIn(animationSpec = tween(220)),
-                    exit = fadeOut(animationSpec = tween(140)),
+                    enter = fadeIn(animationSpec = tween(FixedMotion.fixedTweenDurationMs(context, 220))),
+                    exit = fadeOut(animationSpec = tween(FixedMotion.fixedTweenDurationMs(context, 140))),
+                    boundsTransform = FixedMotion.fixedBoundsTransform(context),
                     resizeMode = SharedTransitionScope.ResizeMode.RemeasureToBounds,
                     clipInOverlayDuringTransition = OverlayClip(shape),
                     zIndexInOverlay = if (isEntering) 0f else 2f
