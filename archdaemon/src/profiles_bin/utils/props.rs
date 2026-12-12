@@ -1,10 +1,9 @@
 //! System property access and user configuration flags (`config.json` via `archconfig`).
 //!
-//! `getprop` / `setprop` go through bionic directly (see `crate::profiles_bin::android_ffi`)
+//! `getprop` / `setprop` go through bionic directly (see `crate::sysprop`)
 //! instead of spawning their binaries. `resetprop` still spawns, because only
 //! the Magisk/KSU tool can delete properties and override `ro.*` ones.
 
-use crate::profiles_bin::android_ffi;
 use crate::profiles_bin::utils::logging::log_error;
 use archconfig::AZenithConfig;
 use std::fs;
@@ -43,7 +42,7 @@ pub fn cfg() -> &'static AZenithConfig {
 
 /// Returns the property value, or `""` when unset/empty.
 pub fn getprop(key: &str) -> String {
-    android_ffi::prop_get(key).unwrap_or_default()
+    crate::sysprop::get(key).unwrap_or_default()
 }
 
 pub fn resetprop(key: &str, val: &str) {
@@ -61,7 +60,7 @@ pub fn resetprop(key: &str, val: &str) {
 }
 
 pub fn setprop(key: &str, val: &str) {
-    if !android_ffi::prop_set(key, val) {
+    if !crate::sysprop::set(key, val) {
         log_error("prop", &format!("setprop failed key={} value={}", key, val));
     }
 }

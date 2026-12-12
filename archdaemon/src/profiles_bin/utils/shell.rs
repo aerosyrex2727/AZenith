@@ -1,21 +1,19 @@
-//! Shell command execution with the module's standard PATH.
+// Copyright (C) 2026-2027 Zexshia
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+// http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
 
-use crate::profiles_bin::utils::logging::log_error;
-use std::process::Command;
+//! Shell execution — the archdaemon implementation, re-exported so
+//! profiles_bin callers keep using `crate::profiles_bin::utils::systemv`.
 
-pub const MY_PATH: &str = "/system/bin:/system/xbin:/data/adb/ap/bin:/data/adb/ksu/bin:/data/adb/magisk:/debug_ramdisk:/sbin:/sbin/su:/su/bin:/su/xbin:/data/data/com.termux/files/usr/bin";
-
-pub fn systemv(command: &str) -> i32 {
-    match Command::new("/system/bin/sh")
-        .arg("-c")
-        .arg(command)
-        .env("PATH", MY_PATH)
-        .status()
-    {
-        Ok(status) => status.code().unwrap_or(-1),
-        Err(e) => {
-            log_error("shell", &format!("systemv failed command={} err={}", command, e));
-            -1
-        }
-    }
-}
+pub use crate::core::MY_PATH;
+pub use crate::shell::systemv;

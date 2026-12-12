@@ -57,7 +57,7 @@ pub const PRELAUNCH_FILE: &str = "/data/adb/.config/AZenith/prelaunch";
 pub const AZENITH_PROPERTIES: &str = "persist.sys.azenith";
 
 pub const MY_PATH: &str =
-    "PATH=/system/bin:/system/xbin:/data/adb/ap/bin:/data/adb/ksu/bin:/data/adb/magisk:/debug_ramdisk:/sbin:/sbin/su:/su/bin:/su/xbin:/data/data/com.termux/files/usr/bin";
+    "/system/bin:/system/xbin:/data/adb/ap/bin:/data/adb/ksu/bin:/data/adb/magisk:/debug_ramdisk:/sbin:/sbin/su:/su/bin:/su/xbin:/data/data/com.termux/files/usr/bin";
 
 // ---------------------------------------------------------------------------
 // Helper macros (operate on &str)

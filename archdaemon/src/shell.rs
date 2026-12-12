@@ -38,7 +38,7 @@ pub fn systemv(command: &str) -> c_int {
         }
 
         if pid == 0 {
-            let env = std::ffi::CString::new(MY_PATH).unwrap();
+            let env = std::ffi::CString::new(format!("PATH={MY_PATH}")).unwrap();
             let envp = [env.as_ptr(), std::ptr::null()];
             // execle: path, arg0, arg1, ..., argn, NULL, envp
             libc::execle(
@@ -107,7 +107,7 @@ pub fn systemv_capture_both(command: &str) -> CmdResult {
             libc::close(pipe_r);
             libc::close(pipe_w);
 
-            let env = std::ffi::CString::new(MY_PATH).unwrap();
+            let env = std::ffi::CString::new(format!("PATH={MY_PATH}")).unwrap();
             let envp = [env.as_ptr(), std::ptr::null()];
             libc::execle(
                 b"/system/bin/sh\0".as_ptr() as *const c_char,
@@ -266,7 +266,7 @@ fn systemv_capture(command: &str) -> Option<String> {
             libc::close(pipe_r);
             libc::close(pipe_w);
 
-            let env = std::ffi::CString::new(MY_PATH).unwrap();
+            let env = std::ffi::CString::new(format!("PATH={MY_PATH}")).unwrap();
             let envp = [env.as_ptr(), std::ptr::null()];
             let c_command = match std::ffi::CString::new(command) {
                 Ok(command) => command,
