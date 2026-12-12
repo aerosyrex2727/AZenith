@@ -1470,7 +1470,7 @@ fn run_uprobe(_forced: Option<Method>, _frametime: &FrameTime) -> bool {
     false
 }
 
-/// Count frames from binder frame-available transactions to SurfaceFlinger
+/// Count frames from per-frame binder transactions to SurfaceFlinger
 /// via a classic tracepoint. Nothing is patched in any userspace process; the
 /// kernel filters by sender tgid (focused package's pids) and SurfaceFlinger
 /// as receiver. Returns `false` when the tracepoint cannot be used or the
@@ -1496,10 +1496,6 @@ fn run_binder(forced: Option<Method>, frametime: &FrameTime) -> bool {
     let mut frames_since_attach = false;
     let mut healthy = false;
     let mut tracked = StreamTracker::new();
-    // Diagnostic: per-(sender, to_proc, code, flags) transaction counts for
-    // this window (kernel records everything), so the per-frame class and
-    // the real sender tgids can be identified from the log.
-    let mut code_counts: HashMap<(u32, u32, u32, u32), u64> = HashMap::new();
     let mut window = Instant::now();
     let mut last_focus = Instant::now();
     let mut last_scan = Instant::now();
@@ -1556,8 +1552,7 @@ fn run_binder(forced: Option<Method>, frametime: &FrameTime) -> bool {
         }
 
         let mut seen = false;
-        probe.drain(|ktime, sender, to_proc, code, flags| {
-            *code_counts.entry((sender, to_proc, code, flags)).or_insert(0) += 1;
+        probe.drain(|ktime, sender, _to_proc, _code, _flags| {
             if targets.contains(&(sender as i32)) {
                 seen = true;
                 if let Some(us) = tracked.on_event(ktime, u64::from(sender)) {
@@ -1581,18 +1576,6 @@ fn run_binder(forced: Option<Method>, frametime: &FrameTime) -> bool {
                 let fps = (fps_frames as f32 / elapsed.as_secs_f32()).round() as i64;
                 let _ = publish(fps);
                 frametime.publish_source("binder");
-            }
-            if !code_counts.is_empty() {
-                let mut top: Vec<((u32, u32, u32, u32), u64)> = code_counts.drain().collect();
-                top.sort_by_key(|&(_, n)| std::cmp::Reverse(n));
-                let parts: Vec<String> = top
-                    .iter()
-                    .take(8)
-                    .map(|&((sender, to_proc, code, flags), n)| {
-                        format!("from={sender} to={to_proc} code={code} flags={flags:#x} n={n}")
-                    })
-                    .collect();
-                info!("binder tx codes: {}", parts.join(" "));
             }
             window = Instant::now();
         }
@@ -1645,6 +1628,9 @@ mod binder {
 
     const OBJECT: &[u8] = aya::include_bytes_aligned!("../assets/fps_binder.bpf.o");
     const PROGRAM: &str = "fps_binder";
+    /// Per-frame SurfaceComposer transaction code observed on BLAST
+    /// pipelines (one-way, alongside a sibling class at the same rate).
+    const FRAME_TRANSACTION_CODE: u32 = 3;
     pub(super) struct BinderProbe {
         bpf: Ebpf,
         ring: RingBuf<MapData>,
@@ -1706,6 +1692,9 @@ mod binder {
             self.config
                 .set(0, sf_pid as u32, 0)
                 .map_err(|e| format!("cannot set surfaceflinger pid: {e}"))?;
+            self.config
+                .set(1, FRAME_TRANSACTION_CODE, 0)
+                .map_err(|e| format!("cannot set transaction code: {e}"))?;
             Ok(())
         }
 

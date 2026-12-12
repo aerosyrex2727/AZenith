@@ -15,11 +15,11 @@
  * limitations under the License.
  */
 
-// Kernel side of the binder-tracepoint fps source. Diagnostic stage:
-// records EVERY binder transaction system-wide (sender, destination, code,
-// flags); userspace aggregates by (sender, to_proc, code, flags) to learn
-// which class carries the frames and which tgids actually send them. Once
-// identified, the kernel filter is narrowed to that class again.
+// Kernel side of the binder-tracepoint fps source. Records the focused
+// app's per-frame SurfaceComposer transactions by filtering the
+// binder_transaction tracepoint in-kernel: sender tgid in TARGETS,
+// to_proc == CONFIG[0] (surfaceflinger), code == CONFIG[1] (the per-frame
+// transaction class observed on BLAST pipelines), TF_ONE_WAY set.
 // No userspace text is patched: this is a kernel tracepoint, so nothing in
 // the sender process's memory changes.
 
@@ -77,7 +77,7 @@ struct binder_tp {
 };
 
 static u64 (*bpf_ktime_get_ns)(void) = (void *)5;
-static u64 (*bpf_get_current_pid_tgid)(void) = (void *)15;
+static u64 (*bpf_get_current_pid_tgid)(void) = (void *)14;
 static void *(*bpf_map_lookup_elem)(void *map, const void *key) = (void *)1;
 static void *(*bpf_ringbuf_reserve)(void *ringbuf, u64 size, u64 flags) = (void *)131;
 static void (*bpf_ringbuf_submit)(void *data, u64 flags) = (void *)132;
@@ -89,8 +89,24 @@ int fps_binder(void *ctx)
 {
     struct binder_tp *tp = (struct binder_tp *)ctx;
 
+    if (!(tp->flags & TF_ONE_WAY))
+        return 0;
+
     u32 sender = (u32)(bpf_get_current_pid_tgid() >> 32);
     if (sender == 0)
+        return 0;
+
+    u8 *allowed = bpf_map_lookup_elem(&TARGETS, &sender);
+    if (!allowed || !*allowed)
+        return 0;
+
+    u32 zero = 0;
+    u32 *sf_tgid = bpf_map_lookup_elem(&CONFIG, &zero);
+    u32 one = 1;
+    u32 *code_cfg = bpf_map_lookup_elem(&CONFIG, &one);
+    if (!sf_tgid || !code_cfg || *sf_tgid == 0)
+        return 0;
+    if (tp->to_proc != (int)*sf_tgid || tp->code != *code_cfg)
         return 0;
 
     struct binder_record *record = bpf_ringbuf_reserve(&RING_BUF, sizeof(*record), 0);
