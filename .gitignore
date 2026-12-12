@@ -4,8 +4,9 @@
 /.binarytest/
 /.reference/
 logcollections
-# The fps uprobe is shipped prebuilt so the build needs no clang.
+# The fps probes are shipped prebuilt so the build needs no clang.
 !sysdaemon/assets/fps_probe.bpf.o
+!sysdaemon/assets/fps_binder.bpf.o
 *.vscode
 libs/
 target/
