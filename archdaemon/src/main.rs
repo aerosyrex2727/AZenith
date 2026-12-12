@@ -35,6 +35,7 @@ mod monitor;
 mod profile;
 mod preload;
 mod proc;
+mod profiles_bin;
 mod recorder;
 mod shell;
 mod startup;
@@ -78,6 +79,16 @@ fn real_main() -> c_int {
             &os_args[1..],
             crate::preload::cli::CliMode::StrictCompat,
         );
+    }
+
+    // Multicall: the former sys.azenith-profilesettings binary now lives
+    // in this binary (module `profiles_bin`) and is reached by name.
+    if prog == "sys.azenith-profilesettings" {
+        let args: Vec<String> = os_args
+            .iter()
+            .map(|s| s.to_string_lossy().into_owned())
+            .collect();
+        return profiles_bin::run(args);
     }
 
     // Native `preload` subcommand (does not require root or daemon running).
