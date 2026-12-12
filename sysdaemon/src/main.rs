@@ -46,6 +46,7 @@ mod ndk;
 mod observer;
 mod pkg;
 mod procs;
+mod rbinder;
 mod recent;
 mod state;
 mod status;
@@ -56,7 +57,7 @@ use std::fs;
 use std::ptr::null_mut;
 use std::thread;
 
-use crate::codes::{codes, load_codes, set_codes};
+use crate::codes::{Codes, codes, load_codes, set_codes};
 use crate::log::{debug, error, info, level_name, log_init, warn};
 use crate::ndk::{call, class, n, service};
 use crate::observer::{on_am_died, on_observer};
@@ -181,34 +182,41 @@ fn main() {
     log_init();
     log::install_panic_hook();
     info!("daemon starting (pid {}, log level {})", std::process::id(), level_name());
+    rbinder::init();
     fps::start();
     state::capture_previous();
     ensure_current_modes();
 
-    let Some(c) = load_codes() else {
-        error!("failed to resolve the transaction codes natively from VDEX/DEX");
-        std::process::exit(1);
+    // Degrade instead of exiting when binder cannot be resolved: callers
+    // already treat missing services/codes as unavailable features.
+    let c = match load_codes() {
+        Some(c) => c,
+        None => {
+            error!("failed to resolve transaction codes from VDEX/DEX; continuing degraded");
+            Codes::empty()
+        }
     };
     set_codes(c);
 
     let n = n();
     let am = service(c"activity", c"android.app.IActivityManager");
     if am.is_null() {
-        error!("activity service unavailable");
-        std::process::exit(1);
+        error!("activity service unavailable; continuing degraded");
     }
     let pm = service(c"package", c"android.content.pm.IPackageManager");
     if pm.is_null() {
-        error!("package service unavailable");
-        std::process::exit(1);
+        error!("package service unavailable; continuing degraded");
+    } else {
+        set_pm(pm);
     }
-    set_pm(pm);
 
-    unsafe {
-        let rec = (n.AIBinder_DeathRecipient_new)(on_am_died);
-        let r = (n.AIBinder_linkToDeath)(am, rec, null_mut());
-        if r == 0 { debug!("linkToDeath registered on ActivityManager"); }
-        else { warn!("linkToDeath failed, status={r}"); }
+    if !am.is_null() {
+        unsafe {
+            let rec = (n.AIBinder_DeathRecipient_new)(on_am_died);
+            let r = (n.AIBinder_linkToDeath)(am, rec, null_mut());
+            if r == 0 { debug!("linkToDeath registered on ActivityManager"); }
+            else { warn!("linkToDeath failed, status={r}"); }
+        }
     }
 
     // The event worker has to be running before the observer is registered,
@@ -247,15 +255,13 @@ fn main() {
 
     let obs = unsafe { (n.AIBinder_new)(class(c"android.app.IProcessObserver", on_observer), null_mut()) };
     if obs.is_null() {
-        error!("failed to create the observer binder");
-        std::process::exit(1);
+        error!("failed to create the observer binder; continuing without push observer");
+    } else if let Some(reply) = call(am, codes().reg, |i| unsafe { (n.AParcel_writeStrongBinder)(i, obs); }) {
+        unsafe { (n.AParcel_delete)(reply); }
+        info!("IProcessObserver registered with ActivityManager");
+    } else {
+        warn!("registerProcessObserver failed; continuing with focused-task polling only");
     }
-    let Some(reply) = call(am, codes().reg, |i| unsafe { (n.AParcel_writeStrongBinder)(i, obs); }) else {
-        error!("registerProcessObserver denied/failed (wrong code for this ROM?)");
-        std::process::exit(1);
-    };
-    unsafe { (n.AParcel_delete)(reply); }
-    info!("IProcessObserver registered with ActivityManager");
 
     // SIGTERM/SIGINT -> clean shutdown (the kernel releases the lock).
     thread::spawn(|| {
