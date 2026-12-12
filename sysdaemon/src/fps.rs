@@ -21,7 +21,7 @@
 //                   for free, so the client has to run as root - hence an app_process this daemon
 //                   spawns rather than code in the manager APK. Cheap: the framework pushes the
 //                   rate at roughly 2 Hz.
-//   binder          eBPF raw tracepoint on binder_transaction, filtered in-kernel to the
+//   binder          eBPF classic tracepoint on binder_transaction, filtered in-kernel to the
 //                   focused app's one-way frame notifications to SurfaceFlinger. Nothing is
 //                   patched in the app's memory. Needs a kernel with tracepoints and root.
 //   uprobe          eBPF uprobe on libgui's Surface::queueBuffer family, attached to the focused
@@ -1471,7 +1471,7 @@ fn run_uprobe(_forced: Option<Method>, _frametime: &FrameTime) -> bool {
 }
 
 /// Count frames from binder frame-available transactions to SurfaceFlinger
-/// via a raw tracepoint. Nothing is patched in any userspace process; the
+/// via a classic tracepoint. Nothing is patched in any userspace process; the
 /// kernel filters by sender tgid (focused package's pids) and SurfaceFlinger
 /// as receiver. Returns `false` when the tracepoint cannot be used or the
 /// attach never produces a frame, so automatic mode can fall back.
@@ -1616,7 +1616,7 @@ fn parse_binder_record(raw: &[u8]) -> Option<(u64, u32, u32, u32)> {
 #[cfg(target_pointer_width = "64")]
 mod binder {
     use aya::maps::{Array, HashMap, MapData, RingBuf};
-    use aya::programs::RawTracePoint;
+    use aya::programs::TracePoint;
     use aya::Ebpf;
     use std::convert::TryInto;
     use std::fs;
@@ -1635,7 +1635,7 @@ mod binder {
         ring: RingBuf<MapData>,
         targets: HashMap<MapData, u32, u8>,
         config: Array<MapData, u32>,
-        link: Option<aya::programs::raw_trace_point::RawTracePointLinkId>,
+        link: Option<aya::programs::trace_point::TracePointLinkId>,
         loaded: bool,
     }
 
@@ -1663,25 +1663,28 @@ mod binder {
         }
 
         fn attach(&mut self, sf_pid: i32) -> Result<(), String> {
+            // Classic tracepoint attach (perf_event_open + BPF_PROG_ATTACH):
+            // BPF_RAW_TRACEPOINT_OPEN is rejected on some kernels even though
+            // perf_event_open for the same tracepoint id is allowed.
             if !self.loaded {
-                let program: &mut RawTracePoint = self
+                let program: &mut TracePoint = self
                     .bpf
                     .program_mut(PROGRAM)
                     .ok_or_else(|| format!("bpf object has no {PROGRAM} program"))?
                     .try_into()
-                    .map_err(|e| format!("{PROGRAM} is not a raw tracepoint program: {e}"))?;
+                    .map_err(|e| format!("{PROGRAM} is not a tracepoint program: {e}"))?;
                 program.load().map_err(|e| format!("cannot load {PROGRAM}: {e}"))?;
                 self.loaded = true;
             }
             if self.link.is_none() {
-                let program: &mut RawTracePoint = self
+                let program: &mut TracePoint = self
                     .bpf
                     .program_mut(PROGRAM)
                     .ok_or_else(|| format!("bpf object has no {PROGRAM} program"))?
                     .try_into()
-                    .map_err(|e| format!("{PROGRAM} is not a raw tracepoint program: {e}"))?;
+                    .map_err(|e| format!("{PROGRAM} is not a tracepoint program: {e}"))?;
                 let id = program
-                    .attach("binder_transaction")
+                    .attach("binder", "binder_transaction")
                     .map_err(|e| format!("cannot attach binder_transaction: {e}"))?;
                 self.link = Some(id);
             }

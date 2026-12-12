@@ -83,7 +83,7 @@ static void (*bpf_ringbuf_submit)(void *data, u64 flags) = (void *)132;
 
 #define TF_ONE_WAY 0x01
 
-SEC("raw_tracepoint/binder_transaction")
+SEC("tracepoint/binder/binder_transaction")
 int fps_binder(void *ctx)
 {
     struct binder_tp *tp = (struct binder_tp *)ctx;
