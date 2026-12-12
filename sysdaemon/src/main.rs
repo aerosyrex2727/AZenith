@@ -61,7 +61,7 @@ use crate::codes::{Codes, codes, load_codes, set_codes};
 use crate::log::{debug, error, info, level_name, log_init, warn};
 use crate::ndk::{call, class, n, service};
 use crate::observer::{on_am_died, on_observer};
-use crate::pkg::{label_of, set_pm};
+use crate::pkg::label_of;
 use crate::state::seed;
 use crate::status::init_status;
 
@@ -203,12 +203,8 @@ fn main() {
     if am.is_null() {
         error!("activity service unavailable; continuing degraded");
     }
-    let pm = service(c"package", c"android.content.pm.IPackageManager");
-    if pm.is_null() {
-        error!("package service unavailable; continuing degraded");
-    } else {
-        set_pm(pm);
-    }
+    // IPackageManager is looked up lazily through the rsbinder wrapper
+    // (pkg.rs); a missing service only disables package-name resolution.
 
     if !am.is_null() {
         unsafe {

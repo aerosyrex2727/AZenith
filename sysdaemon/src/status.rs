@@ -19,9 +19,12 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::OnceLock;
 use std::{thread, time::Duration};
 
+use rsbinder::SIBinder;
+
 use crate::codes::codes;
 use crate::log::{error, info, warn};
-use crate::ndk::{call, call_i32, class, dump_service, n, parcel_words, service, service_try, P};
+use crate::ndk::{call, class, n, service, P};
+use crate::rbinder;
 use crate::state::{sys_update, write_atomic};
 
 const RR_MODES_PATH: &str = "/data/adb/.config/AZenith/rr_modes.json";
@@ -37,15 +40,15 @@ const STATUS_POLL: Duration = Duration::from_millis(500);
 const PROP_CAPACITY: i32 = 4; // BatteryManager.BATTERY_PROPERTY_CAPACITY
 const PROP_STATUS: i32 = 6;   // BatteryManager.BATTERY_PROPERTY_STATUS
 
-static SVC_POWER: OnceLock<usize> = OnceLock::new();     // android.os.IPowerManager
-static SVC_NOTIFY: OnceLock<usize> = OnceLock::new();    // android.app.INotificationManager
-static SVC_BATPROP: OnceLock<usize> = OnceLock::new();   // android.os.IBatteryPropertiesRegistrar
+static SVC_POWER: OnceLock<Option<SIBinder>> = OnceLock::new();     // android.os.IPowerManager
+static SVC_NOTIFY: OnceLock<Option<SIBinder>> = OnceLock::new();    // android.app.INotificationManager
+static SVC_BATPROP: OnceLock<Option<SIBinder>> = OnceLock::new();   // android.os.IBatteryPropertiesRegistrar
 static DISPLAY_CB: OnceLock<usize> = OnceLock::new();    // IDisplayManagerCallback (kept alive)
 
 // IPowerManager.isInteractive -> screen on/off. Called from the display callback & at startup.
 fn refresh_screen(why: &str) {
-    let Some(&p) = SVC_POWER.get() else { return };
-    match call_i32(p as P, codes().is_interactive) {
+    let Some(Some(binder)) = SVC_POWER.get() else { return };
+    match rbinder::call_i32("power", binder, codes().is_interactive) {
         Some(v) => sys_update(why, |s| s.screen_awake = v != 0),
         None => warn!("isInteractive failed ({why})"),
     }
@@ -53,8 +56,8 @@ fn refresh_screen(why: &str) {
 
 // IPowerManager.isPowerSaveMode -> battery saver on/off
 fn refresh_saver(why: &str) {
-    let Some(&p) = SVC_POWER.get() else { return };
-    match call_i32(p as P, codes().is_saver) {
+    let Some(Some(binder)) = SVC_POWER.get() else { return };
+    match rbinder::call_i32("power", binder, codes().is_saver) {
         Some(v) => sys_update(why, |s| s.battery_saver = v != 0),
         None => warn!("isPowerSaveMode failed ({why})"),
     }
@@ -62,26 +65,26 @@ fn refresh_saver(why: &str) {
 
 // INotificationManager.getZenMode -> 0=off, 1=priority, 2=none, 3=alarms
 fn refresh_zen(why: &str) {
-    let Some(&p) = SVC_NOTIFY.get() else { return };
-    match call_i32(p as P, codes().get_zen) {
+    let Some(Some(binder)) = SVC_NOTIFY.get() else { return };
+    match rbinder::call_i32("notification", binder, codes().get_zen) {
         Some(v) => sys_update(why, |s| s.zen_mode = v),
         None => warn!("getZenMode failed ({why})"),
     }
 }
 
 // BatteryPropertiesRegistrar.getProperty(id).
-// Reply after call() strips the status header: result(int32) + [presence(int32)] + int64 + string8.
+// Reply after transact() strips the status header: result(int32) + [presence(int32)] + int64 + string8.
 // Newer AIDL writes presence before the parcelable out, older AIDL does not -> try both.
 fn bat_prop(id: i32) -> Option<i32> {
-    let b = *SVC_BATPROP.get()? as P;
-    let o = call(b, codes().bat_prop, |i| unsafe {
-        (n().AParcel_writeInt32)(i, id);
+    let binder = SVC_BATPROP.get()?.as_ref()?;
+    let mut reply = rbinder::transact("batteryproperties", binder, codes().bat_prop, |p| {
+        let _ = p.write_i32(id);
     })?;
-    let nd = n();
     let mut w = [0i32; 5];
-    let ok = unsafe { (0..5).all(|k| (nd.AParcel_readInt32)(o, &mut w[k]) == 0) };
-    unsafe { (nd.AParcel_delete)(o); }
-    if !ok || w[0] != 0 { return None; } // w[0] = getProperty result, 0 = OK
+    for k in 0..5 {
+        w[k] = reply.read_i32().ok()?;
+    }
+    if w[0] != 0 { return None; } // w[0] = getProperty result, 0 = OK
     // [1]=presence [2]=lo [3]=hi [4]=string8 length (-1 = null)
     if w[1] == 1 && w[3] == 0 { return Some(w[2]); }
     // old layout without presence: [1]=lo [2]=hi [3]=string8 length
@@ -159,18 +162,18 @@ fn watch_status() {
 pub(crate) fn init_status() {
     let c = codes();
 
-    let power = service(c"power", c"android.os.IPowerManager");
-    if power.is_null() { warn!("power service missing, screen/battery saver not monitored"); }
-    else { let _ = SVC_POWER.set(power as usize); }
+    let power = rbinder::service("power");
+    if power.is_none() { warn!("power service missing, screen/battery saver not monitored"); }
+    let _ = SVC_POWER.set(power);
 
-    let notif = service(c"notification", c"android.app.INotificationManager");
-    if notif.is_null() { warn!("notification service missing, zen_mode not monitored"); }
-    else { let _ = SVC_NOTIFY.set(notif as usize); }
+    let notif = rbinder::service("notification");
+    if notif.is_none() { warn!("notification service missing, zen_mode not monitored"); }
+    let _ = SVC_NOTIFY.set(notif);
 
     // optional: if missing, the battery field stays "unknown"
-    let batp = service_try(c"batteryproperties", c"android.os.IBatteryPropertiesRegistrar", 10);
-    if batp.is_null() { warn!("batteryproperties missing, battery level & charging not monitored"); }
-    else { let _ = SVC_BATPROP.set(batp as usize); }
+    let batp = rbinder::service("batteryproperties");
+    if batp.is_none() { warn!("batteryproperties missing, battery level & charging not monitored"); }
+    let _ = SVC_BATPROP.set(batp);
 
     // ---------------- status listener setup ----------------
     // Note: a ContentObserver for settings/global (zen_mode, low_power) cannot be used
@@ -216,18 +219,23 @@ pub(crate) fn init_status() {
 // Other int fields (width, height, density, displayId) reinterpreted as f32 won't
 // land in that range, so this mostly isolates refreshRate from the DisplayInfo parcel.
 fn display_info_refresh_rate() -> Option<i32> {
-    let disp = service(c"display", c"android.hardware.display.IDisplayManager");
-    if disp.is_null() { return None; }
     let code = codes().get_display_info;
     if code == 0 { return None; }
+    let binder = rbinder::service("display")?;
 
-    let o = call(disp, code, |i| unsafe {
-        (n().AParcel_writeInt32)(i, 0); // displayId = 0 (default)
+    let mut reply = rbinder::transact("display", &binder, code, |p| {
+        let _ = p.write_i32(0); // displayId = 0 (default)
     })?;
 
-    let bytes = parcel_words(o);
-    unsafe { (n().AParcel_delete)(o); };
-    let bytes = bytes?;
+    // Reassemble the parcel payload word by word (same scan as the old
+    // parcel_words helper): read_i32 until the parcel runs out.
+    let mut bytes: Vec<u8> = Vec::new();
+    loop {
+        match reply.read_i32() {
+            Ok(v) => bytes.extend_from_slice(&v.to_le_bytes()),
+            Err(_) => break,
+        }
+    }
 
     for chunk in bytes.chunks_exact(4) {
         let bits = u32::from_le_bytes([chunk[0], chunk[1], chunk[2], chunk[3]]);
@@ -333,7 +341,7 @@ fn parse_sf_rr_modes(sf_out: &str) -> Vec<(i32, i32)> {
 /// Dumps supported display refresh-rate modes to `rr_modes.json` via direct
 /// `AIBinder_dump("SurfaceFlinger")` (zero shell fork).
 fn dump_refresh_rate_modes() {
-    let Some(sf_out) = dump_service(c"SurfaceFlinger", &[]) else {
+    let Some(sf_out) = rbinder::dump_service("SurfaceFlinger", &[]) else {
         warn!("rr_modes: SurfaceFlinger AIBinder_dump failed");
         return;
     };

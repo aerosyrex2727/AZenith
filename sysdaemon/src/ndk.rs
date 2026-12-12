@@ -83,7 +83,6 @@ ndk! {
     AParcel_delete(P);
     AParcel_writeStrongBinder(P, P) -> i32;
     AParcel_writeInt32(P, i32) -> i32;
-    AParcel_writeString(P, *const c_char) -> i32;
     AParcel_readInt32(P, *mut i32) -> i32;
     AParcel_readFloat(P, *mut f32) -> i32;
     AParcel_readBool(P, *mut bool) -> i32;
@@ -135,14 +134,6 @@ pub(crate) fn call(b: P, code: u32, fill: impl FnOnce(P)) -> Option<P> {
         if !sp.is_null() { (n.AStatus_delete)(sp); }
         if ok { Some(o) } else { (n.AParcel_delete)(o); None }
     }
-}
-
-pub(crate) fn call_i32(b: P, code: u32) -> Option<i32> {
-    let o = call(b, code, |_| {})?;
-    let mut v = 0i32;
-    let r = unsafe { (n().AParcel_readInt32)(o, &mut v) };
-    unsafe { (n().AParcel_delete)(o); }
-    (r == 0).then_some(v)
 }
 
 /// The bytes of the reply payload that are left after the status header.
