@@ -1496,9 +1496,10 @@ fn run_binder(forced: Option<Method>, frametime: &FrameTime) -> bool {
     let mut frames_since_attach = false;
     let mut healthy = false;
     let mut tracked = StreamTracker::new();
-    // Diagnostic: per-(to_proc, code, flags) transaction counts for this
-    // window, so the per-frame class can be identified from the log.
-    let mut code_counts: HashMap<(u32, u32, u32), u64> = HashMap::new();
+    // Diagnostic: per-(sender, to_proc, code, flags) transaction counts for
+    // this window (kernel records everything), so the per-frame class and
+    // the real sender tgids can be identified from the log.
+    let mut code_counts: HashMap<(u32, u32, u32, u32), u64> = HashMap::new();
     let mut window = Instant::now();
     let mut last_focus = Instant::now();
     let mut last_scan = Instant::now();
@@ -1556,10 +1557,12 @@ fn run_binder(forced: Option<Method>, frametime: &FrameTime) -> bool {
 
         let mut seen = false;
         probe.drain(|ktime, sender, to_proc, code, flags| {
-            seen = true;
-            *code_counts.entry((to_proc, code, flags)).or_insert(0) += 1;
-            if let Some(us) = tracked.on_event(ktime, u64::from(sender)) {
-                frametime.add_interval_us(us);
+            *code_counts.entry((sender, to_proc, code, flags)).or_insert(0) += 1;
+            if targets.contains(&(sender as i32)) {
+                seen = true;
+                if let Some(us) = tracked.on_event(ktime, u64::from(sender)) {
+                    frametime.add_interval_us(us);
+                }
             }
         });
 
@@ -1580,13 +1583,13 @@ fn run_binder(forced: Option<Method>, frametime: &FrameTime) -> bool {
                 frametime.publish_source("binder");
             }
             if !code_counts.is_empty() {
-                let mut top: Vec<((u32, u32, u32), u64)> = code_counts.drain().collect();
+                let mut top: Vec<((u32, u32, u32, u32), u64)> = code_counts.drain().collect();
                 top.sort_by_key(|&(_, n)| std::cmp::Reverse(n));
                 let parts: Vec<String> = top
                     .iter()
-                    .take(6)
-                    .map(|&((to_proc, code, flags), n)| {
-                        format!("to={to_proc} code={code} flags={flags:#x} n={n}")
+                    .take(8)
+                    .map(|&((sender, to_proc, code, flags), n)| {
+                        format!("from={sender} to={to_proc} code={code} flags={flags:#x} n={n}")
                     })
                     .collect();
                 info!("binder tx codes: {}", parts.join(" "));
