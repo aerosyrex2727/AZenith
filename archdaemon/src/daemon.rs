@@ -36,7 +36,6 @@ use crate::profile::{
     update_game_info,
 };
 use crate::proc::{get_pids_of, set_priority, setspid};
-use crate::shell::systemv;
 use crate::startup::{
     init_daemon_context, load_initial_config_files, validateprop, wait_for_java_companion,
 };
@@ -282,7 +281,7 @@ pub fn main_daemon() -> c_int {
                 in_balance_or_eco
             };
             if should_apply {
-                systemv("sys.azenith-profilesettings applyfreqbalance");
+                crate::profiles_bin::run_detached(&["applyfreqbalance"]);
             }
             ctx.last_balance_sig = balance_sig;
         }

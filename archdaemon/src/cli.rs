@@ -19,7 +19,7 @@ use crate::core::{
 };
 use crate::io::check_running_state;
 use crate::log::{external_log, external_vlog};
-use crate::{log_error, log_fatal, log_info, log_warn};
+use crate::{log_fatal, log_info, log_warn};
 use crate::shell::systemv;
 use crate::sysprop::set;
 use crate::fileops;
@@ -394,11 +394,8 @@ pub fn restart_service() -> c_int {
         log_fatal!("restart", "daemonize failed errno={}", std::io::Error::last_os_error());
         return 1;
     }
-    let status = systemv("/data/adb/modules/AZenith/system/bin/sys.azenith-profilesettings restartservice");
-    if status != 0 {
-        log_error!("restart", "restart command failed exit={status}");
-        return status.max(1);
-    }
+    // Direct in-process call from this detached child: no sub-binary.
+    crate::profiles_bin::utility::restartservice();
     0
 }
 

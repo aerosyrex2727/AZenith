@@ -19,7 +19,7 @@ mod utils;
 mod chipsets;
 mod profiles;
 mod prefs;
-mod utility;
+pub(crate) mod utility;
 
 use std::path::Path;
 use std::process::Command;
@@ -63,4 +63,14 @@ pub(crate) fn run(args: Vec<String>) -> i32 {
         }
     }
     0
+}
+
+/// Run a profiles dispatch in a fresh child process of this binary
+/// (`--profiles-run <cmd>`, handled in `main`). Profile application stays
+/// process-isolated exactly as when it was a separate binary: a panic or
+/// hang in profile code cannot take the daemon down with it.
+pub(crate) fn run_detached(args: &[&str]) {
+    if let Ok(exe) = std::env::current_exe() {
+        let _ = Command::new(exe).arg("--profiles-run").args(args).status();
+    }
 }

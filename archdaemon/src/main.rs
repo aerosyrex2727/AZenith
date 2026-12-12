@@ -104,6 +104,13 @@ fn real_main() -> c_int {
         .map(|s| s.to_string_lossy().into_owned())
         .collect();
 
+    // Internal: child-process profile application (see profiles_bin::run_detached).
+    if args.get(1).map(|s| s.as_str()) == Some("--profiles-run") {
+        let mut run_args = vec!["sys.azenith-profilesettings".to_string()];
+        run_args.extend(args[2..].iter().cloned());
+        return profiles_bin::run(run_args);
+    }
+
     if unsafe { libc::getuid() } != 0 {
         eprintln!("\u{1b}[31mERROR:\u{1b}[0m Please run this program as root");
         return 1;

@@ -124,9 +124,8 @@ pub fn initialize() {
     write_lock("255", "/proc/sys/kernel/sched_lib_mask_force");
 
     crate::profiles_bin::utility::fstrim();
-    // binpreferenced is merged into this binary; call the preference dispatcher
-    // directly instead of relying on the compatibility symlink.
-    let _ = Command::new("sys.azenith-profilesettings").arg("prefs").status();
+    // Preferences are part of this same binary now; call directly.
+    crate::profiles_bin::prefs::prefsettings();
     
     // Final Sync & Logs
     let _ = Command::new("sync").status();

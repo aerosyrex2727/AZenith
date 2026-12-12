@@ -189,9 +189,43 @@ pub fn setrefreshrates(rate: &str) {
     }
 }
 
+/// Pids of the running service daemon (`sys.azenith-service --run`),
+/// excluding this process. Matched on argv exactly, unlike `pkill -f`
+/// patterns, so a short-lived CLI invocation of this same binary can
+/// restart the daemon without matching (and killing) itself.
+fn daemon_pids() -> Vec<i32> {
+    let me = std::process::id() as i32;
+    let mut out = Vec::new();
+    let Ok(entries) = std::fs::read_dir("/proc") else { return out };
+    for entry in entries.flatten() {
+        let Ok(pid) = entry.file_name().to_string_lossy().parse::<i32>() else {
+            continue;
+        };
+        if pid == me {
+            continue;
+        }
+        let Ok(cmd) = std::fs::read(entry.path().join("cmdline")) else {
+            continue;
+        };
+        let parts: Vec<&[u8]> = cmd.split(|b| *b == 0).filter(|p| !p.is_empty()).collect();
+        if parts.len() >= 2 {
+            let argv0 = String::from_utf8_lossy(parts[0]);
+            let base = argv0.rsplit('/').next().unwrap_or("");
+            if base == "sys.azenith-service" && parts[1] == b"--run" {
+                out.push(pid);
+            }
+        }
+    }
+    out
+}
+
 pub fn restartservice() {
     let _ = systemv("pkill -9 -f sys.azenith-rianixiathermalcore");
-    let _ = systemv("pkill -9 -f sys.azenith-service");
+    for pid in daemon_pids() {
+        unsafe {
+            libc::kill(pid, libc::SIGKILL);
+        }
+    }
     let _ = systemv("pkill -9 -f sys.azenith-appmonitoring");
     let _ = systemv("pkill -9 -f sys.azenith-fpsclient");
 

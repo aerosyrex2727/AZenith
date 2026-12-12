@@ -77,7 +77,8 @@ pub fn run_profiler(profile: i32, _ctx: &DaemonContext) {
     let _ = write2file(PROFILE_MODE, false, false, &format!("{profile}\n"));
     let _ = write2file(PROFILE_MODE_APP, false, false, &format!("{profile}\n"));
 
-    let _ = systemv(&format!("sys.azenith-profilesettings {profile}"));
+    let profile_str = profile.to_string();
+    crate::profiles_bin::run_detached(&[&profile_str]);
 }
 
 // ---------------------------------------------------------------------------
@@ -160,11 +161,11 @@ pub fn restore_saved_renderer(ctx: &mut DaemonContext) {
     if current_now != ctx.saved_renderer_str() {
         log_info!("render", "renderer restored value={}", ctx.saved_renderer_str());
         if ctx.saved_renderer_str() == "default" {
-            systemv("sys.azenith-profilesettings setrender default");
+            crate::profiles_bin::utility::setrender("default");
             ctx.config.renderer = "default".to_string();
             let _ = archconfig::update(|c| c.renderer = "default".to_string());
         } else {
-            systemv(&format!("sys.azenith-profilesettings setrender {}", ctx.saved_renderer_str()));
+            crate::profiles_bin::utility::setrender(&ctx.saved_renderer_str());
             let restored = ctx.saved_sys_renderer_str().to_string();
             ctx.config.renderer = restored.clone();
             let _ = archconfig::update(|c| c.renderer = restored);
@@ -200,13 +201,13 @@ pub fn apply_per_app_overrides(ctx: &mut DaemonContext) {
 
     if IS_TRUE!(ctx.opts_dnd_on_gaming()) {
         if ctx.display.saved_zen_mode == 0 {
-            systemv("sys.azenith-profilesettings enableDND");
+            crate::profiles_bin::utility::enable_dnd();
         }
         ctx.dnd_enabled = true;
     } else if !IS_FALSE!(ctx.opts_dnd_on_gaming()) {
         if ctx.config.dnd {
             if ctx.display.saved_zen_mode == 0 {
-                systemv("sys.azenith-profilesettings enableDND");
+                crate::profiles_bin::utility::enable_dnd();
             }
             ctx.dnd_enabled = true;
         }
@@ -265,7 +266,7 @@ pub fn restore_per_app_overrides(ctx: &mut DaemonContext) {
 
     if had_dnd {
         if ctx.display.saved_zen_mode == 0 {
-            systemv("sys.azenith-profilesettings disableDND");
+            crate::profiles_bin::utility::disable_dnd();
         }
         ctx.dnd_enabled = false;
     }
@@ -328,7 +329,7 @@ pub fn apply_eco_profile(ctx: &mut DaemonContext) {
 
     if ctx.dnd_enabled {
         if ctx.display.saved_zen_mode == 0 {
-            systemv("sys.azenith-profilesettings disableDND");
+            crate::profiles_bin::utility::disable_dnd();
         }
         ctx.dnd_enabled = false;
     }
@@ -371,7 +372,7 @@ pub fn apply_balanced_profile(ctx: &mut DaemonContext) {
 
     if ctx.dnd_enabled {
         if ctx.display.saved_zen_mode == 0 {
-            systemv("sys.azenith-profilesettings disableDND");
+            crate::profiles_bin::utility::disable_dnd();
         }
         ctx.dnd_enabled = false;
     }
