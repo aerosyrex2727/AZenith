@@ -368,6 +368,9 @@ pub fn print_help() {
     println!("                               Apply a display refresh rate now");
     println!("            --set-render <TYPE> Set HWUI/RenderEngine renderer now");
     println!("            --prefs            Apply preference tweaks now");
+    println!("            --thermal-simulate <FILE>");
+    println!("                               Run thermal simulator on a trace file");
+    println!("            --thermal-collect  Run thermal dataset collector (observe-only)");
     println!("     -pl,   --prelaunch <PKG>  Apply per-app config before launching a game");
     println!();
     println!("     preload [OPTIONS] <PATHS> Run vmtouch-compatible page-cache preloader");

@@ -240,22 +240,9 @@ pub fn update_module_description(pid: i32) {
 // ---------------------------------------------------------------------------
 pub fn runthermalcore() {
     if archconfig::load().thermalcore {
-        systemv("sys.azenith-rianixiathermalcore &");
-        let output = crate::shell::execute_command("pidof sys.azenith-rianixiathermalcore");
-
-        if let Some(pid_str) = output {
-            // pidof can return multiple PIDs separated by space; take the first like C's atoi
-            if let Some(first) = pid_str.split_whitespace().next() {
-                if let Ok(pid) = first.parse::<i32>() {
-                    log_info!("thermal", "thermalcore started pid={pid}");
-                } else {
-                    log_warn!("thermal", "thermalcore started but pid not found");
-                }
-            } else {
-                log_warn!("thermal", "thermalcore started but pid not found");
-            }
-        } else {
-            log_warn!("thermal", "thermalcore spawn failed resource=pidof");
+        match crate::thermalcore_bin::spawn_loop() {
+            Some(pid) => log_info!("thermal", "thermalcore started pid={pid}"),
+            None => log_warn!("thermal", "thermalcore spawn failed"),
         }
     }
 }

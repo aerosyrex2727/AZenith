@@ -128,6 +128,13 @@ fn real_main() -> c_int {
         return profiles_bin::run(run_args);
     }
 
+    // Internal: child-process thermal control loop (see thermalcore_bin::spawn_loop).
+    if args.get(1).map(|s| s.as_str()) == Some("--thermal-run") {
+        let mut run_args = vec!["sys.azenith-rianixiathermalcore".to_string()];
+        run_args.extend(args[2..].iter().cloned());
+        return thermalcore_bin::daemon_entry::run(run_args);
+    }
+
     if unsafe { libc::getuid() } != 0 {
         eprintln!("\u{1b}[31mERROR:\u{1b}[0m Please run this program as root");
         return 1;
@@ -215,6 +222,8 @@ fn real_main() -> c_int {
             | "--set-refresh-rates"
             | "--set-render"
             | "--prefs"
+            | "--thermal-simulate"
+            | "--thermal-collect"
     ) {
         let needs_arg = matches!(
             cmd.as_str(),
@@ -225,10 +234,21 @@ fn real_main() -> c_int {
                 | "--set-thermalcore"
                 | "--set-refresh-rates"
                 | "--set-render"
+                | "--thermal-simulate"
         );
         if needs_arg && args.len() < 3 {
             eprintln!("Usage: {cmd} <VALUE>");
             return 1;
+        }
+        if cmd == "--thermal-simulate" {
+            return thermalcore_bin::daemon_entry::run(vec![
+                "sys.azenith-rianixiathermalcore".to_string(),
+                "--simulate".to_string(),
+                args[2].clone(),
+            ]);
+        }
+        if cmd == "--thermal-collect" {
+            return thermalcore_bin::collector::run();
         }
         let arg = if needs_arg { args[2].as_str() } else { "" };
         return handle_utility_call(cmd, arg);

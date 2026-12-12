@@ -117,24 +117,47 @@ pub fn sets_mali_gov(gov: &str) {
 
 pub fn setthermalcore(state: &str) {
     if state == "1" {
-        if systemv("sys.azenith-rianixiathermalcore &") != 0 {
-            log_error("thermal", "spawn failed");
+        if !crate::thermalcore_bin::loop_pids().is_empty() {
+            log_info("thermal", "already running");
             return;
         }
-        thread::sleep(Duration::from_secs(1));
-
-        if let Some(pid) = execute_command("pgrep -f sys.azenith-rianixiathermalcore") {
-            if !pid.is_empty() {
-                log_info("thermal", &format!("started pid={}", pid));
-            } else {
-                log_warn("thermal", "started but pid not found");
+        match crate::thermalcore_bin::spawn_loop() {
+            Some(pid) => {
+                thread::sleep(Duration::from_secs(1));
+                if crate::thermalcore_bin::loop_pids().contains(&pid) {
+                    log_info("thermal", &format!("started pid={pid}"));
+                } else {
+                    log_warn("thermal", "started but pid not found");
+                }
             }
-        } else {
-            log_error("thermal", "pgrep failed");
+            None => log_error("thermal", "spawn failed"),
         }
-    } else if systemv("pkill -9 -f sys.azenith-rianixiathermalcore") != 0 {
-        log_error("thermal", "stop failed");
     } else {
+        let pids = crate::thermalcore_bin::loop_pids();
+        if pids.is_empty() {
+            log_info("thermal", "stopped");
+            return;
+        }
+        // SIGTERM first so the loop can save its learning data; SIGKILL
+        // only what is still alive after the grace period.
+        for pid in &pids {
+            unsafe {
+                libc::kill(*pid, libc::SIGTERM);
+            }
+        }
+        let mut alive: Vec<i32> = pids.clone();
+        for _ in 0..50 {
+            thread::sleep(Duration::from_millis(100));
+            alive.retain(|pid| std::path::Path::new(&format!("/proc/{pid}")).exists());
+            if alive.is_empty() {
+                break;
+            }
+        }
+        for pid in &alive {
+            unsafe {
+                libc::kill(*pid, libc::SIGKILL);
+            }
+        }
         log_info("thermal", "stopped");
     }
 }
