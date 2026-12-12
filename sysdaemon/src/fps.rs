@@ -115,6 +115,12 @@ const FT_OVERFLOW_US: u64 = 500_000;
 const SF_LATENCY_ACTUAL_COL: usize = 5;
 /// Source pin, see the module docs. Missing or empty means automatic.
 const METHOD_FLAG: &str = "/data/adb/.config/AZenith/debug/explicit_fps_mthd";
+/// Per-package fps rules, one `<package> <rule>` per line (managed via
+/// `azenith-service -aR`). Re-read on every supervisor cycle / focus scan.
+const RULES_FLAG: &str = "/data/adb/.config/AZenith/debug/fps_rules";
+/// Packages that never get the uprobe attached, even without a rules-file
+/// entry. Delta Force is builtin: ACE titles must not be instrumented.
+const BUILTIN_NO_UPROBE: &[&str] = &["com.tencent.tmgp.dfm"];
 
 /// A source has to publish a reading within this window, otherwise it counts as broken and the
 /// fallback takes over.
@@ -864,7 +870,21 @@ fn supervise() {
         }
 
         let forced = explicit_method();
-        let method = forced.unwrap_or(auto);
+        let mut method = forced.unwrap_or(auto);
+        // Per-package noUprobe rule (builtin or RULES_FLAG): never attach the
+        // uprobe to this package; run SurfaceFlinger for this cycle instead.
+        // `auto` is left untouched on this path so the next, unruled game
+        // still tries uprobe first.
+        let mut substituted = false;
+        if method == Method::Uprobe {
+            if let Some(pkg) = read_game_package() {
+                if has_no_uprobe_rule(&pkg) {
+                    info!("fps rule noUprobe for {pkg}: using surfaceflinger instead of uprobe");
+                    method = Method::SurfaceFlinger;
+                    substituted = true;
+                }
+            }
+        }
 
         let healthy = match method {
             Method::WindowManager => run_windmanager(forced, &frametime),
@@ -893,7 +913,9 @@ fn supervise() {
             }
             None => {
                 if healthy {
-                    auto = method;
+                    if !substituted {
+                        auto = method;
+                    }
                     info!("fps source stopped method={}, restarting", method.name());
                 } else {
                     auto = method.next_auto();
@@ -929,6 +951,31 @@ fn explicit_method() -> Option<Method> {
             crate::log::debug!("ignoring unknown fps method flag value={other}");
             None
         }
+    }
+}
+
+/// Packages listed for the `noUprobe` rule in rules-file content: first token
+/// of a line whose second token is the rule name (case-insensitive).
+fn parse_no_uprobe_packages(raw: &str) -> Vec<String> {
+    raw.lines()
+        .filter_map(|line| {
+            let mut it = line.split_whitespace();
+            let pkg = it.next()?;
+            let rule = it.next()?;
+            rule.eq_ignore_ascii_case("nouprobe").then(|| pkg.to_string())
+        })
+        .collect()
+}
+
+/// Whether `pkg` must never be attached by the uprobe source: builtin list
+/// first, then the rules file. A missing/unreadable file means builtin only.
+fn has_no_uprobe_rule(pkg: &str) -> bool {
+    if BUILTIN_NO_UPROBE.contains(&pkg) {
+        return true;
+    }
+    match fs::read_to_string(RULES_FLAG) {
+        Ok(raw) => parse_no_uprobe_packages(&raw).iter().any(|p| p == pkg),
+        Err(_) => false,
     }
 }
 
@@ -1287,6 +1334,16 @@ fn run_uprobe(forced: Option<Method>, frametime: &FrameTime) -> bool {
             if changed || last_scan.elapsed() >= uprobe::TARGET_REFRESH {
                 last_scan = Instant::now();
                 focused = now_focused;
+                // Defense in depth: focus can move to a ruled package while
+                // this source is already running. Detach and let the
+                // supervisor restart on the fallback source.
+                if let Some((package, _, _)) = &focused {
+                    if has_no_uprobe_rule(package) {
+                        info!("fps rule noUprobe for {package}: detaching uprobe");
+                        probe.detach();
+                        return true;
+                    }
+                }
                 let scan_t = Instant::now();
                 let pids = match &focused {
                     Some((package, uid, pid)) => uprobe::target_pids(package, *uid, *pid),
@@ -2027,6 +2084,15 @@ f2000000-f2010000 r-xp 00010000 fd:00 456 /system/lib/libgui.so\n";
         let off = "<map><boolean name=\"gamespace_sidepanel_enabled\" value=\"false\" /><boolean name=\"expressive_blur_ui\" value=\"true\" /></map>";
         assert!(!parse_sidepanel_pref(off), "later true must not leak into our tag");
         assert!(!parse_sidepanel_pref("<map></map>"), "missing key means default off");
+    }
+
+    #[test]
+    fn no_uprobe_rule_parsing() {
+        let raw = "com.example.game noUprobe\ncom.other.app NOUPROBE\ncom.plain.game\n# com.commented noUprobe\n";
+        let pkgs = parse_no_uprobe_packages(raw);
+        assert_eq!(pkgs, vec!["com.example.game", "com.other.app"]);
+        assert!(has_no_uprobe_rule("com.tencent.tmgp.dfm"), "delta force is builtin");
+        assert!(!has_no_uprobe_rule("com.plain.game"));
     }
 
     #[test]
