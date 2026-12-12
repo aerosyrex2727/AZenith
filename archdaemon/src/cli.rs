@@ -81,6 +81,51 @@ pub fn handle_config_set(argc: i32, argv: &[&str]) -> c_int {
     0
 }
 
+/// Per-package fps rules file read by sysdaemon's fps supervisor.
+pub const FPS_RULES_PATH: &str = "/data/adb/.config/AZenith/debug/fps_rules";
+
+// ---------------------------------------------------------------------------
+// handle_add_rules
+// ---------------------------------------------------------------------------
+pub fn handle_add_rules(argc: i32, argv: &[&str]) -> c_int {
+    if argc < 4 || argv[2].trim().is_empty() || argv[3].trim().is_empty() {
+        eprintln!("Usage: -aR <PACKAGE> <RULE>");
+        return 1;
+    }
+    let pkg = argv[2].trim();
+    let rule_arg = argv[3].trim();
+    let rule = if rule_arg.eq_ignore_ascii_case("nouprobe") {
+        "noUprobe"
+    } else {
+        eprintln!("ERROR: unknown fps rule {rule_arg} (known: noUprobe)");
+        return 1;
+    };
+
+    let existing = std::fs::read_to_string(FPS_RULES_PATH).unwrap_or_default();
+    let mut lines: Vec<String> = existing
+        .lines()
+        .filter(|line| {
+            let mut it = line.split_whitespace();
+            it.next().is_some_and(|p| p != pkg)
+        })
+        .map(str::to_string)
+        .collect();
+    lines.push(format!("{pkg} {rule}"));
+
+    if let Some(parent) = std::path::Path::new(FPS_RULES_PATH).parent() {
+        if let Err(err) = std::fs::create_dir_all(parent) {
+            eprintln!("ERROR: failed to create rules dir: {err}");
+            return 1;
+        }
+    }
+    if let Err(err) = std::fs::write(FPS_RULES_PATH, format!("{}\n", lines.join("\n"))) {
+        eprintln!("ERROR: failed to write fps rules: {err}");
+        return 1;
+    }
+    println!("fps rule added: {pkg} {rule}");
+    0
+}
+
 // ---------------------------------------------------------------------------
 // handle_prelaunch
 // ---------------------------------------------------------------------------
@@ -279,6 +324,8 @@ pub fn print_help() {
     println!("            --config-get <KEY> Read a configuration field from config.json");
     println!("            --config-set <KEY> <VAL>");
     println!("                               Update a configuration field in config.json");
+    println!("     -aR,   --add-rules <PKG> <RULE>");
+    println!("                               Add a per-package fps rule (known: noUprobe)");
     println!("     -pl,   --prelaunch <PKG>  Apply per-app config before launching a game");
     println!();
     println!("     preload [OPTIONS] <PATHS> Run vmtouch-compatible page-cache preloader");

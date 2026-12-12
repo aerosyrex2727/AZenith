@@ -48,7 +48,7 @@ use crate::bypass::{
 };
 use crate::cli::{
     clearlogs, expose_telemetry_access,
-    grant_app_permissions, handle_config_get, handle_config_set, handle_log,
+    grant_app_permissions, handle_add_rules, handle_config_get, handle_config_set, handle_log,
     handle_prelaunch, handle_verboselog, handle_profile, hidenotifications, print_help,
     printversion, require_daemon_running, restart_service, shownotifications,
 };
@@ -154,6 +154,12 @@ fn real_main() -> c_int {
     }
     if cmd == "--config-set" {
         return handle_config_set(
+            args.len() as i32,
+            args.iter().map(|s| s.as_str()).collect::<Vec<&str>>().as_slice(),
+        );
+    }
+    if is_cmd!(cmd, "--add-rules", "-aR") {
+        return handle_add_rules(
             args.len() as i32,
             args.iter().map(|s| s.as_str()).collect::<Vec<&str>>().as_slice(),
         );
