@@ -1500,6 +1500,8 @@ fn run_binder(forced: Option<Method>, frametime: &FrameTime) -> bool {
     let mut sender_counts: HashMap<i32, u64> = HashMap::new();
     // Diagnostic: per-(code, flags) counts from target senders this window.
     let mut code_counts: HashMap<(u32, u32), u64> = HashMap::new();
+    // Diagnostic: interval buckets (us) for counted events this window.
+    let (mut iv_tiny, mut iv_mid, mut iv_frame, mut iv_long) = (0u64, 0u64, 0u64, 0u64);
     let mut window = Instant::now();
     let mut last_focus = Instant::now();
     let mut last_scan = Instant::now();
@@ -1545,6 +1547,10 @@ fn run_binder(forced: Option<Method>, frametime: &FrameTime) -> bool {
                     sf_pid = now_sf;
                     tracked.reset();
                     sender_counts.clear();
+                    iv_tiny = 0;
+                    iv_mid = 0;
+                    iv_frame = 0;
+                    iv_long = 0;
                     window = Instant::now();
                     frames_since_attach = false;
                     attached_at = if targets.is_empty() || sf_pid.is_none() {
@@ -1571,6 +1577,12 @@ fn run_binder(forced: Option<Method>, frametime: &FrameTime) -> bool {
                 *code_counts.entry((code, flags)).or_insert(0) += 1;
                 if code == binder::FRAME_TRANSACTION_CODE {
                     if let Some(us) = tracked.on_event(ktime, u64::from(sender)) {
+                        match us {
+                            0..3_000 => iv_tiny += 1,
+                            3_000..12_000 => iv_mid += 1,
+                            12_000..25_000 => iv_frame += 1,
+                            _ => iv_long += 1,
+                        }
                         frametime.add_interval_us(us);
                     }
                 }
@@ -1593,6 +1605,17 @@ fn run_binder(forced: Option<Method>, frametime: &FrameTime) -> bool {
                 let _ = publish(fps);
                 frametime.publish_source("binder");
             }
+            let iv_total = iv_tiny + iv_mid + iv_frame + iv_long;
+            if iv_total > 0 && (iv_tiny * 10 > iv_total || fps_frames > 90) {
+                info!(
+                    "binder intervals: <3ms={} 3-12ms={} 12-25ms={} >25ms={}",
+                    iv_tiny, iv_mid, iv_frame, iv_long
+                );
+            }
+            iv_tiny = 0;
+            iv_mid = 0;
+            iv_frame = 0;
+            iv_long = 0;
             if sender_counts.len() > 1 {
                 let mut top: Vec<(i32, u64)> = sender_counts.iter().map(|(&k, &v)| (k, v)).collect();
                 top.sort_by_key(|&(_, n)| std::cmp::Reverse(n));
