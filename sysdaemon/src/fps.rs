@@ -91,6 +91,12 @@ const FPS_DIR: &str = "/data/adb/.config/AZenith/API";
 const GAMEINFO_FILE: &str = "/data/adb/.config/AZenith/API/gameinfo";
 /// "true" keeps the fps counter on without a game. Watched with inotify.
 const ALWAYS_ON_FLAG: &str = "/data/adb/.config/AZenith/debug/fps_counter_alwayson";
+/// Manager SharedPreferences holding the sidepanel toggle; read as root and
+/// watched with inotify. The fps sources only run for a game while this says
+/// the sidepanel is enabled — their only live consumer is the sidepanel
+/// (plus the recorder it starts). ALWAYS_ON_FLAG bypasses this gate.
+const SIDEPANEL_PREFS: &str = "/data/data/zx.azenith/shared_prefs/settings.xml";
+const SIDEPANEL_PREF_KEY: &str = "gamespace_sidepanel_enabled";
 /// Content of `FPS_FILE` while no game runs and always-on is off.
 pub(crate) const NO_GAME_MARKER: &str = "NO_ACTIVE_GAME";
 /// Bucket width for the frametime histogram, in microseconds (contract).
@@ -137,9 +143,9 @@ const SF_TOTAL_FRAMES: &str = "totalFrames = ";
 const UPROBE_SUPPORTED: bool = cfg!(target_pointer_width = "64");
 
 /// Whether a source should run, and the condvar that wakes whoever sleeps on it. Written only by
-/// `sync_game` and `sync_always_on`, which the inotify threads drive.
+/// `sync_game`, `sync_always_on` and `sync_sidepanel`, which the inotify threads drive.
 static GATE: (Mutex<Gate>, Condvar) =
-    (Mutex::new(Gate { game: false, always_on: false }), Condvar::new());
+    (Mutex::new(Gate { game: false, always_on: false, sidepanel: false }), Condvar::new());
 
 /// Frame rate source.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -192,11 +198,13 @@ struct Gate {
     game: bool,
     /// `ALWAYS_ON_FLAG` says "true": run with or without a game.
     always_on: bool,
+    /// Manager pref enables the sidepanel: a game only counts while it does.
+    sidepanel: bool,
 }
 
 impl Gate {
     fn active(self) -> bool {
-        self.game || self.always_on
+        self.always_on || (self.game && self.sidepanel)
     }
 }
 
@@ -236,6 +244,19 @@ fn set_always_on(on: bool) {
     if changed {
         GATE.1.notify_all();
         info!("fps_counter_alwayson: {}", if on { "on" } else { "off" });
+    }
+}
+
+fn set_sidepanel(on: bool) {
+    let changed = {
+        let mut gate = lock_gate();
+        let changed = gate.sidepanel != on;
+        gate.sidepanel = on;
+        changed
+    };
+    if changed {
+        GATE.1.notify_all();
+        info!("sidepanel gate: {}", if on { "on" } else { "off" });
     }
 }
 
@@ -285,6 +306,34 @@ fn sync_always_on() {
     let on = fs::read_to_string(ALWAYS_ON_FLAG)
         .is_ok_and(|raw| raw.trim().eq_ignore_ascii_case("true"));
     set_always_on(on);
+}
+
+/// Parse the sidepanel toggle out of SharedPreferences XML. Only the matching
+/// `<boolean ... />` tag is inspected, so a later entry's value cannot leak in.
+fn parse_sidepanel_pref(raw: &str) -> bool {
+    let Some(pos) = raw.find(SIDEPANEL_PREF_KEY) else { return false };
+    let tail = &raw[pos..];
+    let tag_end = tail.find('>').map_or(tail.len(), |i| i + 1);
+    tail[..tag_end].contains("value=\"true\"")
+}
+
+/// Read the sidepanel toggle. `Some(false)` covers a missing file or a missing
+/// key (the manager's own default); `None` when the file is empty/unreadable at
+/// this instant (mid-rewrite), so the previous state is kept.
+fn read_sidepanel() -> Option<bool> {
+    match fs::read_to_string(SIDEPANEL_PREFS) {
+        Ok(raw) if raw.trim().is_empty() => None,
+        Ok(raw) => Some(parse_sidepanel_pref(&raw)),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => Some(false),
+        Err(_) => None,
+    }
+}
+
+/// Re-read the sidepanel toggle and publish it to `GATE`.
+fn sync_sidepanel() {
+    if let Some(on) = read_sidepanel() {
+        set_sidepanel(on);
+    }
 }
 
 /// Replace current_fps with the no-game marker. Only called while no source is running, so
@@ -784,8 +833,10 @@ pub(crate) fn start() {
     // Initial state first, so the supervisor does not start from a blind `false`.
     sync_game();
     sync_always_on();
+    sync_sidepanel();
     inotify::watch(GAMEINFO_FILE, sync_game);
     inotify::watch(ALWAYS_ON_FLAG, sync_always_on);
+    inotify::watch(SIDEPANEL_PREFS, sync_sidepanel);
     thread::spawn(supervise);
 }
 
@@ -802,8 +853,8 @@ fn supervise() {
     let frametime = FrameTime::new();
 
     loop {
-        // Gate: without a game (and without always-on) there is no source, and current_fps
-        // holds NO_ACTIVE_GAME.
+        // Gate: without a game (and without always-on), or with the sidepanel
+        // pref off, there is no source, and current_fps holds NO_ACTIVE_GAME.
         if !active() {
             mark_idle();
             mark_frametime_idle();
@@ -1967,6 +2018,15 @@ f2000000-f2010000 r-xp 00010000 fd:00 456 /system/lib/libgui.so\n";
         assert_eq!(Method::Uprobe.next_auto(), Method::SurfaceFlinger);
         assert_eq!(Method::SurfaceFlinger.next_auto(), Method::WindowManager);
         assert_eq!(Method::WindowManager.next_auto(), Method::Uprobe);
+    }
+
+    #[test]
+    fn sidepanel_pref_parsing() {
+        let on = "<map><boolean name=\"expressive_blur_ui\" value=\"true\" /><boolean name=\"gamespace_sidepanel_enabled\" value=\"true\" /></map>";
+        assert!(parse_sidepanel_pref(on));
+        let off = "<map><boolean name=\"gamespace_sidepanel_enabled\" value=\"false\" /><boolean name=\"expressive_blur_ui\" value=\"true\" /></map>";
+        assert!(!parse_sidepanel_pref(off), "later true must not leak into our tag");
+        assert!(!parse_sidepanel_pref("<map></map>"), "missing key means default off");
     }
 
     #[test]
