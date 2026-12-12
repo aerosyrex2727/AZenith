@@ -16,12 +16,11 @@
  */
 
 // Kernel side of the binder-tracepoint fps source. Records every binder
-// transaction from the focused app's processes to SurfaceFlinger:
-//   sender tgid in TARGETS, to_proc == CONFIG[0] (surfaceflinger), any code.
-// Userspace separates the per-frame transaction class from the rest by
-// (code, flags); the classic one-way frame-available call does not fire on
-// BLAST pipelines, where the producer notifies SurfaceFlinger through
-// SurfaceComposer transactions instead.
+// transaction sent by the focused app's processes (sender tgid in TARGETS),
+// whatever the destination; userspace separates the per-frame class by
+// (to_proc, code, flags). The classic one-way frame-available call does not
+// fire on BLAST pipelines, where the producer notifies SurfaceFlinger
+// through SurfaceComposer transactions instead.
 // No userspace text is patched: this is a kernel tracepoint, so nothing in
 // the sender process's memory changes.
 
@@ -97,13 +96,6 @@ int fps_binder(void *ctx)
 
     u8 *allowed = bpf_map_lookup_elem(&TARGETS, &sender);
     if (!allowed || !*allowed)
-        return 0;
-
-    u32 zero = 0;
-    u32 *sf_tgid = bpf_map_lookup_elem(&CONFIG, &zero);
-    if (!sf_tgid || *sf_tgid == 0)
-        return 0;
-    if (tp->to_proc != (int)*sf_tgid)
         return 0;
 
     struct binder_record *record = bpf_ringbuf_reserve(&RING_BUF, sizeof(*record), 0);

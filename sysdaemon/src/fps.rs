@@ -1496,9 +1496,9 @@ fn run_binder(forced: Option<Method>, frametime: &FrameTime) -> bool {
     let mut frames_since_attach = false;
     let mut healthy = false;
     let mut tracked = StreamTracker::new();
-    // Diagnostic: per-(code, flags) transaction counts for this window, so
-    // the per-frame class can be identified from the log on real devices.
-    let mut code_counts: HashMap<(u32, u32), u64> = HashMap::new();
+    // Diagnostic: per-(to_proc, code, flags) transaction counts for this
+    // window, so the per-frame class can be identified from the log.
+    let mut code_counts: HashMap<(u32, u32, u32), u64> = HashMap::new();
     let mut window = Instant::now();
     let mut last_focus = Instant::now();
     let mut last_scan = Instant::now();
@@ -1555,9 +1555,9 @@ fn run_binder(forced: Option<Method>, frametime: &FrameTime) -> bool {
         }
 
         let mut seen = false;
-        probe.drain(|ktime, sender, code, flags| {
+        probe.drain(|ktime, sender, to_proc, code, flags| {
             seen = true;
-            *code_counts.entry((code, flags)).or_insert(0) += 1;
+            *code_counts.entry((to_proc, code, flags)).or_insert(0) += 1;
             if let Some(us) = tracked.on_event(ktime, u64::from(sender)) {
                 frametime.add_interval_us(us);
             }
@@ -1580,12 +1580,14 @@ fn run_binder(forced: Option<Method>, frametime: &FrameTime) -> bool {
                 frametime.publish_source("binder");
             }
             if !code_counts.is_empty() {
-                let mut top: Vec<((u32, u32), u64)> = code_counts.drain().collect();
+                let mut top: Vec<((u32, u32, u32), u64)> = code_counts.drain().collect();
                 top.sort_by_key(|&(_, n)| std::cmp::Reverse(n));
                 let parts: Vec<String> = top
                     .iter()
                     .take(6)
-                    .map(|&((code, flags), n)| format!("code={code} flags={flags:#x} n={n}"))
+                    .map(|&((to_proc, code, flags), n)| {
+                        format!("to={to_proc} code={code} flags={flags:#x} n={n}")
+                    })
                     .collect();
                 info!("binder tx codes: {}", parts.join(" "));
             }
@@ -1730,12 +1732,10 @@ mod binder {
         }
 
         /// Drain queued records; callback gets `(ktime_ns, sender_tgid)`.
-        pub(super) fn drain(&mut self, mut on_frame: impl FnMut(u64, u32, u32, u32)) {
+        pub(super) fn drain(&mut self, mut on_frame: impl FnMut(u64, u32, u32, u32, u32)) {
             while let Some(item) = self.ring.next() {
-                if let Some((ktime, sender, code, flags)) =
-                    parse_binder_record(&item).map(|(k, s, _, c, f)| (k, s, c, f))
-                {
-                    on_frame(ktime, sender, code, flags);
+                if let Some((ktime, sender, to_proc, code, flags)) = parse_binder_record(&item) {
+                    on_frame(ktime, sender, to_proc, code, flags);
                 }
             }
         }
