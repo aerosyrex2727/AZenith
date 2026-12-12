@@ -1520,6 +1520,13 @@ fn run_binder(forced: Option<Method>, frametime: &FrameTime) -> bool {
         if last_focus.elapsed() >= uprobe::FOCUS_INTERVAL {
             last_focus = Instant::now();
             let now_focused = uprobe::focused_app();
+            // Hold the current target while transient focus leaves the game
+            // (quick-settings shade / launcher): gameinfo still names the
+            // game, and retargeting would count the shade's own animation.
+            let now_focused = match (&now_focused, read_game_package()) {
+                (Some((pkg, _, _)), Some(game_pkg)) if *pkg != game_pkg => focused.clone(),
+                _ => now_focused,
+            };
             let changed = now_focused != focused;
 
             if changed || last_scan.elapsed() >= uprobe::TARGET_REFRESH {
