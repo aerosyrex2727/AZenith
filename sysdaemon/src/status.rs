@@ -14,7 +14,6 @@
 //
 // ---------------- system status (screen, battery saver, zen, battery level & charging) ----------------
 // Adapted from BinderMonitor.cpp in encore, but with no shell forking at all.
-use std::ptr::null_mut;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::OnceLock;
 use std::{thread, time::Duration};
@@ -23,7 +22,6 @@ use rsbinder::SIBinder;
 
 use crate::codes::codes;
 use crate::log::{debug, error, info, warn};
-use crate::ndk::{call, class, n, service, P};
 use crate::rbinder;
 use crate::state::{sys_update, write_atomic};
 
@@ -43,7 +41,7 @@ const PROP_STATUS: i32 = 6;   // BatteryManager.BATTERY_PROPERTY_STATUS
 static SVC_POWER: OnceLock<Option<SIBinder>> = OnceLock::new();     // android.os.IPowerManager
 static SVC_NOTIFY: OnceLock<Option<SIBinder>> = OnceLock::new();    // android.app.INotificationManager
 static SVC_BATPROP: OnceLock<Option<SIBinder>> = OnceLock::new();   // android.os.IBatteryPropertiesRegistrar
-static DISPLAY_CB: OnceLock<usize> = OnceLock::new();    // IDisplayManagerCallback (kept alive)
+static DISPLAY_CB: OnceLock<SIBinder> = OnceLock::new();    // IDisplayManagerCallback (kept alive)
 
 // IPowerManager.isInteractive -> screen on/off. Called from the display callback & at startup.
 fn refresh_screen(why: &str) {
@@ -125,10 +123,27 @@ fn refresh_battery(why: &str) {
 // ---------------- binder callbacks ----------------
 // IDisplayManagerCallback.onDisplayEvent: oneway, packet contents do not matter (displayId, event).
 // It is just a "display changed" marker -> re-query isInteractive over binder.
-unsafe extern "C" fn on_display(_b: P, _code: u32, _inp: P, _o: P) -> i32 {
-    refresh_screen("display event");
-    refresh_rates("display event");
-    0
+struct DisplayCallbackStub;
+
+impl rsbinder::Remotable for DisplayCallbackStub {
+    fn descriptor() -> &'static str {
+        "android.hardware.display.IDisplayManagerCallback"
+    }
+
+    fn on_transact(
+        &self,
+        _code: rsbinder::TransactionCode,
+        _reader: &mut rsbinder::Parcel,
+        _reply: &mut rsbinder::Parcel,
+    ) -> rsbinder::Result<()> {
+        refresh_screen("display event");
+        refresh_rates("display event");
+        Ok(())
+    }
+
+    fn on_dump(&self, _writer: &mut dyn std::io::Write, _args: &[String]) -> rsbinder::Result<()> {
+        Ok(())
+    }
 }
 
 // Status query cycle: battery saver, zen_mode, battery — all pure binder
@@ -182,18 +197,22 @@ pub(crate) fn init_status() {
     // zen/saver values are read via binder queries in watch_status().
 
     // display: screen on/off events (callback -> re-query isInteractive)
-    let disp = service(c"display", c"android.hardware.display.IDisplayManager");
-    if disp.is_null() { warn!("display service missing, screen not monitored"); }
-    else {
-        let cb = unsafe { (n().AIBinder_new)(class(c"android.hardware.display.IDisplayManagerCallback", on_display), null_mut()) };
-        if cb.is_null() { error!("failed to create IDisplayManagerCallback"); }
-        else if let Some(r) = call(disp, c.disp_reg, |i| unsafe { (n().AParcel_writeStrongBinder)(i, cb); }) {
-            unsafe { (n().AParcel_delete)(r); }
-            let _ = DISPLAY_CB.set(cb as usize);
-            info!("IDisplayManagerCallback registered with display");
-        } else {
-            error!("display registerCallback denied, screen not monitored");
+    match rbinder::service("display") {
+        Some(disp) => {
+            let binder = rsbinder::Binder::new(DisplayCallbackStub);
+            let sibinder = rsbinder::Interface::as_binder(&binder);
+            let registered = rbinder::transact("display", &disp, c.disp_reg, |p| {
+                let _ = p.write(&sibinder);
+            })
+            .is_some();
+            if registered {
+                let _ = DISPLAY_CB.set(sibinder);
+                info!("IDisplayManagerCallback registered with display");
+            } else {
+                error!("display registerCallback denied, screen not monitored");
+            }
         }
+        None => warn!("display service missing, screen not monitored"),
     }
 
     // initial values, then start the status query cycle

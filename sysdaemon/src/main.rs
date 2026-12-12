@@ -59,8 +59,7 @@ use std::thread;
 
 use crate::codes::{Codes, codes, load_codes, set_codes};
 use crate::log::{debug, error, info, level_name, log_init, warn};
-use crate::ndk::{call, class, n, service};
-use crate::observer::{on_am_died, on_observer};
+use crate::ndk::{n, service};
 use crate::pkg::label_of;
 use crate::state::seed;
 use crate::status::init_status;
@@ -206,13 +205,9 @@ fn main() {
     // IPackageManager is looked up lazily through the rsbinder wrapper
     // (pkg.rs); a missing service only disables package-name resolution.
 
-    if !am.is_null() {
-        unsafe {
-            let rec = (n.AIBinder_DeathRecipient_new)(on_am_died);
-            let r = (n.AIBinder_linkToDeath)(am, rec, null_mut());
-            if r == 0 { debug!("linkToDeath registered on ActivityManager"); }
-            else { warn!("linkToDeath failed, status={r}"); }
-        }
+    match rbinder::service("activity") {
+        Some(am_binder) => observer::link_am_death(&am_binder),
+        None => warn!("linkToDeath skipped: activity service unavailable via rsbinder"),
     }
 
     // The event worker has to be running before the observer is registered,
@@ -249,14 +244,13 @@ fn main() {
         }
     });
 
-    let obs = unsafe { (n.AIBinder_new)(class(c"android.app.IProcessObserver", on_observer), null_mut()) };
-    if obs.is_null() {
-        error!("failed to create the observer binder; continuing without push observer");
-    } else if let Some(reply) = call(am, codes().reg, |i| unsafe { (n.AParcel_writeStrongBinder)(i, obs); }) {
-        unsafe { (n.AParcel_delete)(reply); }
-        info!("IProcessObserver registered with ActivityManager");
-    } else {
-        warn!("registerProcessObserver failed; continuing with focused-task polling only");
+    match rbinder::service("activity") {
+        Some(am_binder) if observer::register(&am_binder) => {
+            info!("IProcessObserver registered with ActivityManager");
+        }
+        _ => {
+            warn!("registerProcessObserver failed; continuing with focused-task polling only");
+        }
     }
 
     // SIGTERM/SIGINT -> clean shutdown (the kernel releases the lock).
