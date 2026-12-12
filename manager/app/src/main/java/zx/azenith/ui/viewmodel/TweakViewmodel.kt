@@ -378,7 +378,7 @@ class TweakViewModel : ViewModel() {
 
     private fun loadMaliGovernorsInternal() {
 
-        val checkResult = Shell.cmd("/data/adb/modules/AZenith/system/bin/sys.azenith-profilesettings checkmalipath").exec()
+        val checkResult = Shell.cmd("/data/adb/modules/AZenith/system/bin/sys.azenith-service --check-mali-path").exec()
         val hasMali = checkResult.out.joinToString("").trim() == "true"
 
         if (hasMali) {
@@ -442,7 +442,7 @@ class TweakViewModel : ViewModel() {
             ConfigUtils.set("custom_default_cpu_gov", selectedGov)
             val currentProfile = RootUtils.readRootFile("/data/adb/.config/AZenith/API/current_profile")
             if (currentProfile == "2") {
-                Shell.cmd("/data/adb/modules/AZenith/system/bin/sys.azenith-profilesettings setsgov $selectedGov").exec()
+                Shell.cmd("/data/adb/modules/AZenith/system/bin/sys.azenith-service --set-governor $selectedGov").exec()
             }
         }
     }
@@ -454,7 +454,7 @@ class TweakViewModel : ViewModel() {
             ConfigUtils.set("custom_powersave_cpu_gov", selectedGov)
             val currentProfile = RootUtils.readRootFile("/data/adb/.config/AZenith/API/current_profile")
             if (currentProfile == "3") {
-                Shell.cmd("/data/adb/modules/AZenith/system/bin/sys.azenith-profilesettings setsgov $selectedGov").exec()
+                Shell.cmd("/data/adb/modules/AZenith/system/bin/sys.azenith-service --set-governor $selectedGov").exec()
             }
         }
     }
@@ -466,7 +466,7 @@ class TweakViewModel : ViewModel() {
             ConfigUtils.set("custom_performance_cpu_gov", selectedGov)
             val currentProfile = RootUtils.readRootFile("/data/adb/.config/AZenith/API/current_profile")
             if (currentProfile == "3") {
-                Shell.cmd("/data/adb/modules/AZenith/system/bin/sys.azenith-profilesettings setsgov $selectedGov").exec()
+                Shell.cmd("/data/adb/modules/AZenith/system/bin/sys.azenith-service --set-governor $selectedGov").exec()
             }
         }
     }
@@ -487,7 +487,7 @@ class TweakViewModel : ViewModel() {
             ConfigUtils.set("custom_default_io", selectedIO)
             val currentProfile = RootUtils.readRootFile("/data/adb/.config/AZenith/API/current_profile")
             if (currentProfile == "2") {
-                Shell.cmd("/data/adb/modules/AZenith/system/bin/sys.azenith-profilesettings setsIO $selectedIO").exec()
+                Shell.cmd("/data/adb/modules/AZenith/system/bin/sys.azenith-service --set-io-scheduler $selectedIO").exec()
             }
         }
     }
@@ -499,7 +499,7 @@ class TweakViewModel : ViewModel() {
             ConfigUtils.set("custom_performance_io", selectedIO)
             val currentProfile = RootUtils.readRootFile("/data/adb/.config/AZenith/API/current_profile")
             if (currentProfile == "1") {
-                Shell.cmd("/data/adb/modules/AZenith/system/bin/sys.azenith-profilesettings setsIO $selectedIO").exec()
+                Shell.cmd("/data/adb/modules/AZenith/system/bin/sys.azenith-service --set-io-scheduler $selectedIO").exec()
             }
         }
     }
@@ -511,7 +511,7 @@ class TweakViewModel : ViewModel() {
             ConfigUtils.set("custom_powersave_io", selectedIO)
             val currentProfile = RootUtils.readRootFile("/data/adb/.config/AZenith/API/current_profile")
             if (currentProfile == "3") {
-                Shell.cmd("/data/adb/modules/AZenith/system/bin/sys.azenith-profilesettings setsIO $selectedIO").exec()
+                Shell.cmd("/data/adb/modules/AZenith/system/bin/sys.azenith-service --set-io-scheduler $selectedIO").exec()
             }
         }
     }
@@ -524,7 +524,7 @@ class TweakViewModel : ViewModel() {
 
             val currentProfile = RootUtils.readRootFile("/data/adb/.config/AZenith/API/current_profile")
             if (currentProfile == "2") {
-                Shell.cmd("/data/adb/modules/AZenith/system/bin/sys.azenith-profilesettings setsMaliGov $selectedGov").exec()
+                Shell.cmd("/data/adb/modules/AZenith/system/bin/sys.azenith-service --set-mali-governor $selectedGov").exec()
             }
         }
     }
@@ -536,7 +536,7 @@ class TweakViewModel : ViewModel() {
             ConfigUtils.set("custom_performance_mali_gov", selectedGov)
             val currentProfile = RootUtils.readRootFile("/data/adb/.config/AZenith/API/current_profile")
             if (currentProfile == "1") {
-                Shell.cmd("/data/adb/modules/AZenith/system/bin/sys.azenith-profilesettings setsMaliGov $selectedGov").exec()
+                Shell.cmd("/data/adb/modules/AZenith/system/bin/sys.azenith-service --set-mali-governor $selectedGov").exec()
             }
         }
     }
@@ -548,7 +548,7 @@ class TweakViewModel : ViewModel() {
             ConfigUtils.set("custom_powersave_mali_gov", selectedGov)
             val currentProfile = RootUtils.readRootFile("/data/adb/.config/AZenith/API/current_profile")
             if (currentProfile == "3") {
-                Shell.cmd("/data/adb/modules/AZenith/system/bin/sys.azenith-profilesettings setsMaliGov $selectedGov").exec()
+                Shell.cmd("/data/adb/modules/AZenith/system/bin/sys.azenith-service --set-mali-governor $selectedGov").exec()
             }
         }
     }
@@ -592,14 +592,14 @@ class TweakViewModel : ViewModel() {
         thermalState = checked
         viewModelScope.launch(Dispatchers.IO) {
             ConfigUtils.setBool("thermalcore", checked)
-            Shell.cmd("/data/adb/modules/AZenith/system/bin/sys.azenith-profilesettings setthermalcore ${if (checked) "1" else "0"}").exec()
+            Shell.cmd("/data/adb/modules/AZenith/system/bin/sys.azenith-service --set-thermalcore ${if (checked) "1" else "0"}").exec()
         }
     }
 
     fun executeSetRenderer(reason: String, context: Context) {
         isRendererLoading = true
         ConfigUtils.set("renderer", reason)
-        Shell.cmd("/data/adb/modules/AZenith/system/bin/sys.azenith-profilesettings setrender $reason").submit {
+        Shell.cmd("/data/adb/modules/AZenith/system/bin/sys.azenith-service --set-render $reason").submit {
             viewModelScope.launch {
                 delay(1000)
                 loadAllConfiguration(context)
