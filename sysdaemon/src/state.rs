@@ -504,7 +504,7 @@ pub(crate) fn publish(why: &str) {
         if write_atomic(STATUS_FILE, &status) {
             mirror_to_app_api("app_status", &status);
             s.last_status = status;
-            info!("app_status updated ({why})");
+            debug!("app_status updated ({why})");
         }
     } else {
         debug!("app_status unchanged ({why})");

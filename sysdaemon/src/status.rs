@@ -22,7 +22,7 @@ use std::{thread, time::Duration};
 use rsbinder::SIBinder;
 
 use crate::codes::codes;
-use crate::log::{error, info, warn};
+use crate::log::{debug, error, info, warn};
 use crate::ndk::{call, class, n, service, P};
 use crate::rbinder;
 use crate::state::{sys_update, write_atomic};
@@ -260,7 +260,7 @@ fn refresh_rates(why: &str) {
         sys_update(why, |s| {
             s.refresh_rate = cur;
         });
-        info!("refresh rate: current {cur}Hz");
+        debug!("refresh rate: current {cur}Hz");
     }
 }
 
