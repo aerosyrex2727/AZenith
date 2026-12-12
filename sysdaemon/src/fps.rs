@@ -14,13 +14,16 @@
 //
 // ---------------- fps client: presented frame rate for the focused task ----------------
 //
-// Three sources are available:
+// Four sources are available:
 //
 //   windowmanager   pure-Binder IWindowManager.registerTaskFpsCallback + ITaskFpsCallback stub.
 //                   gated on ACCESS_FPS_COUNTER (signature|privileged), which AMS hands to uid 0
 //                   for free, so the client has to run as root - hence an app_process this daemon
 //                   spawns rather than code in the manager APK. Cheap: the framework pushes the
 //                   rate at roughly 2 Hz.
+//   binder          eBPF raw tracepoint on binder_transaction, filtered in-kernel to the
+//                   focused app's one-way frame notifications to SurfaceFlinger. Nothing is
+//                   patched in the app's memory. Needs a kernel with tracepoints and root.
 //   uprobe          eBPF uprobe on libgui's Surface::queueBuffer family, attached to the focused
 //                   app's processes and counted in userspace. Per-process and independent of
 //                   SurfaceFlinger bookkeeping, but needs a kernel with BPF uprobes, a writable
@@ -37,11 +40,16 @@
 //
 // <cfg>/debug/explicit_fps_mthd pins the source:
 //
-//   missing / empty          automatic: try uprobe, then surfaceflinger, then
-//                            windowmanager (last resort, rate only), and stay on
-//                            the last one that published
+//   missing / empty          automatic: try binder, then uprobe, then
+//                            surfaceflinger, then windowmanager (last resort,
+//                            rate only), cycling back to binder and staying on
+//                            the last one that published. The uprobe step is
+//                            skipped entirely for noUprobe-ruled packages.
 //   use_windmanager          windowmanager only, even when it keeps failing
-//   use_uprobe | use_ebpf    uprobe only, even when it keeps failing
+//   use_uprobe | use_ebpf    uprobe only, even when it keeps failing (still
+//                            subject to noUprobe rules)
+//   use_binder | use_tracepoint
+//                            binder tracepoint only, even when it keeps failing
 //   use_sf                   surfaceflinger only, even when it keeps failing
 //
 // The flag is re-read while a source runs, so changing it takes effect without restarting the
@@ -56,7 +64,7 @@
 //                                 like before the gate existed. Missing, empty or anything else
 //                                 means the gate is in charge.
 //
-// Both files are watched with inotify (see inotify.rs) and mirrored into `GATE`, so every check
+// All gate inputs (including the manager's sidepanel pref) are watched with inotify (see inotify.rs) and mirrored into `GATE`, so every check
 // below is a mutex read instead of file I/O, and sleeping code is woken the moment the answer
 // changes; flag edits take effect immediately. While the gate is closed the source is stopped
 // and current_fps is not deleted but holds the single line NO_ACTIVE_GAME, so the manager can
@@ -172,12 +180,10 @@ impl Method {
         }
     }
 
-    /// First source tried in automatic mode, in order of preference.
-    /// Binder tracepoint first (frametime-capable, attaches nothing to the
-    /// game process), then surfaceflinger (1ms global via presentToPresent),
-    /// then windowmanager as last resort (rate only, publishes source
-    /// "none"). Uprobe is pin-only now (see explicit_method): it patches the
-    /// focused app's libgui text, which instrumented games must not see.
+    /// First source tried in automatic mode, in order of preference:
+    /// binder -> uprobe -> surfaceflinger -> windowmanager. Binder attaches
+    /// nothing to the game process; uprobe (the precise per-surface source)
+    /// still runs for packages without a noUprobe rule (see supervise).
     fn first_auto() -> Self {
         if UPROBE_SUPPORTED {
             Method::Binder
@@ -186,15 +192,13 @@ impl Method {
         }
     }
 
-    /// Next source to try in automatic mode, in order of preference:
-    /// binder -> surfaceflinger -> windowmanager -> binder (eBPF sources
-    /// skipped on 32-bit builds where aya is unavailable).
+    /// Next source in the automatic chain (eBPF sources skipped on 32-bit
+    /// builds where aya is unavailable).
     fn next_auto(self) -> Self {
         match self {
+            Method::Binder if UPROBE_SUPPORTED => Method::Uprobe,
             Method::Binder => Method::SurfaceFlinger,
-            Method::Uprobe => {
-                if UPROBE_SUPPORTED { Method::Binder } else { Method::SurfaceFlinger }
-            }
+            Method::Uprobe => Method::SurfaceFlinger,
             Method::SurfaceFlinger => Method::WindowManager,
             Method::WindowManager if UPROBE_SUPPORTED => Method::Binder,
             Method::WindowManager => Method::SurfaceFlinger,
@@ -2359,16 +2363,16 @@ f2000000-f2010000 r-xp 00010000 fd:00 456 /system/lib/libgui.so\n";
     }
 
     #[test]
-    fn fallback_order_binder_sf_windowmanager() {
-        // Order is binder -> surfaceflinger -> windowmanager -> binder
-        // (frametime-capable sources first; windowmanager is last resort;
-        // uprobe is pin-only and falls through to binder).
+    fn fallback_order_binder_uprobe_sf_windowmanager() {
+        // Order is binder -> uprobe -> surfaceflinger -> windowmanager ->
+        // binder (frametime-capable sources first; uprobe is additionally
+        // gated per-package by the noUprobe rule in supervise()).
         let first = Method::first_auto();
         assert_eq!(first, Method::Binder, "64-bit builds try binder first");
-        assert_eq!(Method::Binder.next_auto(), Method::SurfaceFlinger);
+        assert_eq!(Method::Binder.next_auto(), Method::Uprobe);
+        assert_eq!(Method::Uprobe.next_auto(), Method::SurfaceFlinger);
         assert_eq!(Method::SurfaceFlinger.next_auto(), Method::WindowManager);
         assert_eq!(Method::WindowManager.next_auto(), Method::Binder);
-        assert_eq!(Method::Uprobe.next_auto(), Method::Binder);
     }
 
     #[test]
