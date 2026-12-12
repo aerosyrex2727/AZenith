@@ -73,18 +73,15 @@
 use std::collections::BTreeMap;
 #[cfg(any(target_pointer_width = "64", test))]
 use std::collections::HashMap;
-use std::ffi::CString;
 use std::fs;
 use std::io;
-use std::ptr::null_mut;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::{Condvar, Mutex, MutexGuard, OnceLock};
+use std::sync::{Condvar, Mutex, MutexGuard};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use crate::inotify;
-use crate::log::{debug, error, info, warn};
-use crate::ndk::{call, class, dump_service, n, service, P, UNKNOWN};
+use crate::log::{debug, info, warn};
 
 /// "<fps> <epoch_ms>", read by the manager's live monitor. Holds `NO_GAME_MARKER` while the
 /// gate is closed.
@@ -1003,7 +1000,6 @@ fn has_no_uprobe_rule(pkg: &str) -> bool {
 
 static WM_ACTIVE: AtomicBool = AtomicBool::new(false);
 static WM_LAST_FPS_MS: AtomicU64 = AtomicU64::new(0);
-static WM_CB_CLASS: OnceLock<usize> = OnceLock::new();
 
 const WM_STALE_MS: u64 = 5000;
 
@@ -1014,51 +1010,56 @@ fn now_epoch_ms() -> u64 {
         .unwrap_or(0)
 }
 
-unsafe extern "C" fn on_task_fps_reported(_b: P, code: u32, data: P, _reply: P) -> i32 {
-    let expected = crate::codes::codes_opt()
-        .map(|c| c.fps_cb_reported)
-        .unwrap_or(1);
-    if code != expected {
-        return UNKNOWN;
+/// `ITaskFpsCallback` stub served over rsbinder (see plan Fase 3). The
+/// strong binder reference lives in `run_windmanager`'s `current_cb` for
+/// exactly as long as the registration does.
+struct TaskFpsStub;
+
+impl rsbinder::Remotable for TaskFpsStub {
+    fn descriptor() -> &'static str {
+        "android.window.ITaskFpsCallback"
     }
-    let mut fps: f32 = 0.0;
-    if unsafe { (n().AParcel_readFloat)(data, &mut fps) } != 0 {
-        return 0;
+
+    fn on_transact(
+        &self,
+        code: rsbinder::TransactionCode,
+        reader: &mut rsbinder::Parcel,
+        _reply: &mut rsbinder::Parcel,
+    ) -> rsbinder::Result<()> {
+        let expected = crate::codes::codes_opt()
+            .map(|c| c.fps_cb_reported)
+            .unwrap_or(1);
+        if code != expected {
+            return Err(rsbinder::StatusCode::UnknownTransaction);
+        }
+        let fps = reader.read_f32()?;
+        if WM_ACTIVE.load(Ordering::Relaxed) && fps.is_finite() && fps >= 0.0 {
+            WM_LAST_FPS_MS.store(now_epoch_ms(), Ordering::Relaxed);
+            publish(fps.round() as i64);
+        }
+        Ok(())
     }
-    if WM_ACTIVE.load(Ordering::Relaxed) && fps.is_finite() && fps >= 0.0 {
-        WM_LAST_FPS_MS.store(now_epoch_ms(), Ordering::Relaxed);
-        publish(fps.round() as i64);
+
+    fn on_dump(&self, _writer: &mut dyn std::io::Write, _args: &[String]) -> rsbinder::Result<()> {
+        Ok(())
     }
-    0
 }
 
-fn wm_cb_class() -> P {
-    *WM_CB_CLASS.get_or_init(|| {
-        class(c"android.window.ITaskFpsCallback", on_task_fps_reported) as usize
-    }) as P
+fn wm_register_cb(wm: &rsbinder::SIBinder, reg_code: u32, task_id: i32, cb: &rsbinder::SIBinder) -> bool {
+    crate::rbinder::transact("window", wm, reg_code, |p| {
+        let _ = p.write_i32(task_id);
+        let _ = p.write(cb);
+    })
+    .is_some()
 }
 
-fn wm_register_cb(wm: P, reg_code: u32, task_id: i32, cb: P) -> bool {
-    let Some(o) = call(wm, reg_code, |i| unsafe {
-        let ndk = n();
-        (ndk.AParcel_writeInt32)(i, task_id);
-        (ndk.AParcel_writeStrongBinder)(i, cb);
-    }) else {
-        return false;
-    };
-    unsafe { (n().AParcel_delete)(o) };
-    true
-}
-
-fn wm_unregister_cb(wm: P, unreg_code: u32, cb: P) {
-    if unreg_code == 0 || cb.is_null() {
+fn wm_unregister_cb(wm: &rsbinder::SIBinder, unreg_code: u32, cb: &rsbinder::SIBinder) {
+    if unreg_code == 0 {
         return;
     }
-    if let Some(o) = call(wm, unreg_code, |i| unsafe {
-        (n().AParcel_writeStrongBinder)(i, cb);
-    }) {
-        unsafe { (n().AParcel_delete)(o) };
-    }
+    let _ = crate::rbinder::transact("window", wm, unreg_code, |p| {
+        let _ = p.write(cb);
+    });
 }
 
 /// Run the pure-Binder `IWindowManager.registerTaskFpsCallback` client.
@@ -1071,16 +1072,10 @@ fn run_windmanager(forced: Option<Method>, frametime: &FrameTime) -> bool {
         info!("windowmanager fps unavailable (registerTaskFpsCallback code not found)");
         return false;
     }
-    let wm = service(c"window", c"android.view.IWindowManager");
-    if wm.is_null() {
+    let Some(wm) = crate::rbinder::service("window") else {
         warn!("windowmanager fps unavailable (window service missing)");
         return false;
-    }
-    let cb_cls = wm_cb_class();
-    if cb_cls.is_null() {
-        error!("windowmanager fps: failed to define ITaskFpsCallback binder class");
-        return false;
-    }
+    };
 
     let started_ms = now_epoch_ms();
     let started = Instant::now();
@@ -1095,7 +1090,7 @@ fn run_windmanager(forced: Option<Method>, frametime: &FrameTime) -> bool {
     WM_ACTIVE.store(true, Ordering::Relaxed);
 
     let mut current_task_id: Option<i32> = None;
-    let mut current_cb: P = null_mut();
+    let mut current_cb: Option<rsbinder::SIBinder> = None;
     let mut logged_no_task = false;
     let mut healthy = false;
     let mut last_flag_check = Instant::now();
@@ -1121,17 +1116,17 @@ fn run_windmanager(forced: Option<Method>, frametime: &FrameTime) -> bool {
             logged_no_task = true;
         }
         if task_id != current_task_id {
-            if !current_cb.is_null() {
-                wm_unregister_cb(wm, c.wm_unreg_fps, current_cb);
-                current_cb = null_mut();
+            if let Some(old_cb) = current_cb.take() {
+                wm_unregister_cb(&wm, c.wm_unreg_fps, &old_cb);
             }
             current_task_id = task_id;
             if let Some(tid) = task_id {
                 logged_no_task = false;
-                let cb = unsafe { (n().AIBinder_new)(cb_cls, null_mut()) };
-                if !cb.is_null() && wm_register_cb(wm, c.wm_reg_fps, tid, cb) {
+                let binder = rsbinder::Binder::new(TaskFpsStub);
+                let sibinder = rsbinder::Interface::as_binder(&binder);
+                if wm_register_cb(&wm, c.wm_reg_fps, tid, &sibinder) {
                     info!("windowmanager fps registered task={tid}");
-                    current_cb = cb;
+                    current_cb = Some(sibinder);
                 } else {
                     warn!("windowmanager fps register failed for task={tid}");
                     current_task_id = None;
@@ -1168,8 +1163,8 @@ fn run_windmanager(forced: Option<Method>, frametime: &FrameTime) -> bool {
     };
 
     WM_ACTIVE.store(false, Ordering::Relaxed);
-    if !current_cb.is_null() {
-        wm_unregister_cb(wm, c.wm_unreg_fps, current_cb);
+    if let Some(cb) = current_cb.take() {
+        wm_unregister_cb(&wm, c.wm_unreg_fps, &cb);
     }
     result
 }
@@ -2047,9 +2042,7 @@ mod uprobe {
 // ---------------- helpers ----------------
 
 fn sf_timestats(flag: &str) {
-    if let Ok(cflag) = CString::new(flag) {
-        let _ = dump_service(c"SurfaceFlinger", &[c"--timestats", &cflag]);
-    }
+    let _ = crate::rbinder::dump_service("SurfaceFlinger", &["--timestats", flag]);
 }
 
 /// Focused game package from gameinfo (first token of the first line, NULL ->
@@ -2065,12 +2058,12 @@ fn read_game_package() -> Option<String> {
     }
 }
 
-/// Find the focused app's SurfaceFlinger layer via `AIBinder_dump("SurfaceFlinger", ["--list"])`,
-/// returning the first layer line containing the package name.
+/// Find the focused app's SurfaceFlinger layer via a "SurfaceFlinger" dump
+/// (`--list`), returning the first layer line containing the package name.
 /// The layer list is otherwise volatile (surface numbering per open), so it
 /// must not be assumed; `None` falls back to a global `--latency` dump.
 fn resolve_sf_layer(package: &str) -> Option<String> {
-    let text = dump_service(c"SurfaceFlinger", &[c"--list"])?;
+    let text = crate::rbinder::dump_service("SurfaceFlinger", &["--list"])?;
     text.lines()
         .map(str::trim)
         .find(|line| line.contains(package) && !line.is_empty())
@@ -2080,23 +2073,20 @@ fn resolve_sf_layer(package: &str) -> Option<String> {
 /// `--latency` for one layer, or global `--latency` when unresolved.
 fn read_sf_latency(layer: Option<&str>) -> Option<String> {
     match layer {
-        Some(l) => {
-            let clayer = CString::new(l).ok()?;
-            dump_service(c"SurfaceFlinger", &[c"--latency", &clayer])
-        }
-        None => dump_service(c"SurfaceFlinger", &[c"--latency"]),
+        Some(l) => crate::rbinder::dump_service("SurfaceFlinger", &["--latency", l]),
+        None => crate::rbinder::dump_service("SurfaceFlinger", &["--latency"]),
     }
 }
 
 /// Cumulative frame counter + `presentToPresent` histogram from one
-/// `AIBinder_dump("SurfaceFlinger", ["--timestats", "-dump"])` call.
+/// SurfaceFlinger dump (`--timestats -dump`).
 struct SfTimestats {
     total: u64,
     present: Vec<(u32, u64)>,
 }
 
 fn read_sf_timestats() -> Option<SfTimestats> {
-    let text = dump_service(c"SurfaceFlinger", &[c"--timestats", c"-dump"])?;
+    let text = crate::rbinder::dump_service("SurfaceFlinger", &["--timestats", "-dump"])?;
     if text.is_empty() {
         return None;
     }
