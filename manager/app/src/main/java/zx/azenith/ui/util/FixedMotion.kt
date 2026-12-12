@@ -17,6 +17,7 @@
 package zx.azenith.ui.util
 
 import android.content.Context
+import android.content.ContextWrapper
 import android.provider.Settings
 import androidx.compose.animation.BoundsTransform
 import androidx.compose.animation.core.VisibilityThreshold
@@ -29,6 +30,8 @@ import androidx.compose.ui.geometry.Rect
  * [fixedAnimDuration] pre-divides by that scale so the on-screen result stays at 1x.
  */
 object FixedMotion {
+    private const val GAME_SPACE_ACTIVITY_CLASS = "zx.azenith.ui.gamespace.ZXGameSpaceActivity"
+
     private fun systemScale(context: Context): Float = runCatching {
         Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
     }.getOrDefault(1f)
@@ -43,15 +46,35 @@ object FixedMotion {
     fun systemDurationScale(context: Context): Float = systemScale(context)
 
     /**
+     * Scale a Compose spec will actually be evaluated under for [context]'s window.
+     * GameSpace windows already run a recomposer carrying [FixedMotionDurationScale]
+     * (installed by ZXGameSpaceActivity's WindowRecomposerFactory), so their effective
+     * scale is 1f: compensating their specs by the system scale would apply it twice
+     * (e.g. a 180ms shared-bounds fade becoming 360ms at system scale 0.5). Every other
+     * window (manager, sidepanel service) uses the system scale. Detected by class name
+     * to keep this util free of a dependency on the gamespace package.
+     */
+    private fun composeSpecScale(context: Context): Float {
+        var node: Context? = context
+        while (node != null) {
+            if (node.javaClass.name == GAME_SPACE_ACTIVITY_CLASS) return 1f
+            node = (node as? ContextWrapper)?.baseContext
+        }
+        return systemScale(context)
+    }
+
+    /**
      * Spec-side compensation for declarative animations (shared bounds fades, bounds
      * springs) whose specs run in the composition context, where [FixedMotionDurationScale]
      * cannot be installed. Compose evaluates a spec at `playTime = elapsed / systemScale`,
      * so a tween of `baseMs / systemScale` finishes after exactly `baseMs` real time.
      * At system scale 0 Compose jumps to the end regardless of any spec; the base value
      * is returned unchanged (that case can only be fixed at the coroutine-context level).
+     * In GameSpace windows the effective scale is already 1 (see [composeSpecScale]),
+     * so the base value passes through uncompensated.
      */
     fun fixedTweenDurationMs(context: Context, baseMs: Int): Int {
-        val scale = systemScale(context)
+        val scale = composeSpecScale(context)
         if (scale <= 0f) return baseMs
         return (baseMs / scale).toInt().coerceAtLeast(1)
     }
@@ -63,7 +86,7 @@ object FixedMotion {
      * in real time. Damping ratio and visibility threshold are scale-free, unchanged.
      */
     fun fixedSpringStiffness(context: Context, baseStiffness: Float): Float {
-        val scale = systemScale(context)
+        val scale = composeSpecScale(context)
         if (scale <= 0f) return baseStiffness
         return baseStiffness * scale * scale
     }
