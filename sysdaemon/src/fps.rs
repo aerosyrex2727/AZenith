@@ -1498,6 +1498,8 @@ fn run_binder(forced: Option<Method>, frametime: &FrameTime) -> bool {
     let mut tracked = StreamTracker::new();
     // Diagnostic: per-sender frame-event counts for the current window.
     let mut sender_counts: HashMap<i32, u64> = HashMap::new();
+    // Diagnostic: per-(code, flags) counts from target senders this window.
+    let mut code_counts: HashMap<(u32, u32), u64> = HashMap::new();
     let mut window = Instant::now();
     let mut last_focus = Instant::now();
     let mut last_scan = Instant::now();
@@ -1562,12 +1564,15 @@ fn run_binder(forced: Option<Method>, frametime: &FrameTime) -> bool {
         }
 
         let mut seen = false;
-        probe.drain(|ktime, sender, _to_proc, _code, _flags| {
+        probe.drain(|ktime, sender, _to_proc, code, flags| {
             if targets.contains(&(sender as i32)) {
                 seen = true;
                 *sender_counts.entry(sender as i32).or_insert(0) += 1;
-                if let Some(us) = tracked.on_event(ktime, u64::from(sender)) {
-                    frametime.add_interval_us(us);
+                *code_counts.entry((code, flags)).or_insert(0) += 1;
+                if code == binder::FRAME_TRANSACTION_CODE {
+                    if let Some(us) = tracked.on_event(ktime, u64::from(sender)) {
+                        frametime.add_interval_us(us);
+                    }
                 }
             }
         });
@@ -1596,6 +1601,16 @@ fn run_binder(forced: Option<Method>, frametime: &FrameTime) -> bool {
                 info!("binder senders: {}", parts.join(" "));
             }
             sender_counts.clear();
+            if !code_counts.is_empty() {
+                let mut top: Vec<((u32, u32), u64)> = code_counts.drain().collect();
+                top.sort_by_key(|&(_, n)| std::cmp::Reverse(n));
+                let parts: Vec<String> = top
+                    .iter()
+                    .take(6)
+                    .map(|&((code, flags), n)| format!("code={code} flags={flags:#x} n={n}"))
+                    .collect();
+                info!("binder tx codes: {}", parts.join(" "));
+            }
             window = Instant::now();
         }
 
@@ -1649,7 +1664,7 @@ mod binder {
     const PROGRAM: &str = "fps_binder";
     /// Per-frame SurfaceComposer transaction code observed on BLAST
     /// pipelines (one-way, alongside a sibling class at the same rate).
-    const FRAME_TRANSACTION_CODE: u32 = 3;
+    pub(super) const FRAME_TRANSACTION_CODE: u32 = 3;
     pub(super) struct BinderProbe {
         bpf: Ebpf,
         ring: RingBuf<MapData>,
