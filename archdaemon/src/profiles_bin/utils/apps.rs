@@ -6,11 +6,13 @@ use std::process::Command;
 
 /// Force-stop every package that is not visible in any window.
 pub fn clear_background_apps() {
-    // Run dumpsys window displays
-    let output = Command::new("dumpsys").args(["window", "displays"]).output();
-    let stdout = match output {
-        Ok(o) => String::from_utf8_lossy(&o.stdout).into_owned(),
-        Err(_) => return,
+    // `dumpsys window displays` via binder dump (same text), with the
+    // dumpsys binary as fallback when the binder service is unavailable.
+    let stdout = match crate::rbinder::dump_service("window", &["displays"])
+        .or_else(|| crate::shell::capture_tool("dumpsys", &["window", "displays"]))
+    {
+        Some(s) => s,
+        None => return,
     };
 
     let mut visible_pkgs = HashSet::new();

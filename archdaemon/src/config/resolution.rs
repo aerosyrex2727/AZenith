@@ -18,7 +18,7 @@ use crate::core::{DaemonContext, GameSnapshot};
 use crate::IS_DEFAULT;
 use crate::sysprop::get_or_default;
 use crate::{log_debug, log_error, log_info, log_warn};
-use crate::shell::{CmdResult, systemv_capture_both};
+use crate::shell::{CmdResult, capture_tool_both};
 use std::sync::OnceLock;
 
 // ---------------------------------------------------------------------------
@@ -75,7 +75,7 @@ fn fallback_capability_from_sdk(sdk: i32) -> GameCapability {
 pub fn probe_game_capability() -> GameCapability {
     *GAME_CAPABILITY.get_or_init(|| {
         // Never use `--help`; `cmd game help` returns rc=255 (-1) even on success.
-        let res = systemv_capture_both("cmd game help");
+        let res = capture_tool_both("cmd", &["game", "help"]);
         let parsed = parse_help_capability(&res.output);
         if parsed != GameCapability::None {
             log_info!(
@@ -115,7 +115,18 @@ fn output_has_error(output: &str) -> bool {
 }
 
 fn run_res_cmd(cmd: &str) -> (CmdResult, bool) {
-    let res = systemv_capture_both(cmd);
+    // Direct exec: the command strings built by callers contain no
+    // quoted segments, so whitespace-splitting into argv preserves the
+    // old `sh -c` behaviour without the shell (and without the former
+    // 1 KiB output cap).
+    let mut parts = cmd.split_whitespace();
+    let res = match parts.next() {
+        Some(program) => capture_tool_both(program, &parts.collect::<Vec<_>>()),
+        None => CmdResult {
+            exit_code: -1,
+            output: String::new(),
+        },
+    };
     let has_err = res.exit_code != 0 || output_has_error(&res.output);
     if has_err {
         log_error!(
@@ -298,7 +309,7 @@ fn capture_game_snapshot(pkg: &str, cap: GameCapability) -> GameSnapshot {
 
     // Capture any pre-existing device_config game_overlay entry so we never
     // wipe a value AZenith did not create.
-    let dc_res = systemv_capture_both(&format!("cmd device_config get game_overlay {pkg}"));
+    let dc_res = capture_tool_both("cmd", &["device_config", "get", "game_overlay", pkg]);
     if dc_res.exit_code == 0 {
         let v = dc_res.output.trim();
         if !v.is_empty() && v != "null" && !output_has_error(v) {
@@ -310,8 +321,8 @@ fn capture_game_snapshot(pkg: &str, cap: GameCapability) -> GameSnapshot {
         return snap;
     }
 
-    let modes_res = systemv_capture_both(&format!("cmd game list-modes {pkg}"));
-    let configs_res = systemv_capture_both(&format!("cmd game list-configs {pkg}"));
+    let modes_res = capture_tool_both("cmd", &["game", "list-modes", pkg]);
+    let configs_res = capture_tool_both("cmd", &["game", "list-configs", pkg]);
 
     if modes_res.exit_code != 0 || configs_res.exit_code != 0 {
         log_warn!(
@@ -373,18 +384,7 @@ fn restore_device_config(pkg: &str, prev: Option<&str>) {
 }
 
 fn get_current_user_id() -> String {
-    let res = systemv_capture_both("am get-current-user");
-    let trimmed = res.output.trim();
-    if res.exit_code == 0 && !trimmed.is_empty() && trimmed.chars().all(|c| c.is_ascii_digit()) {
-        return trimmed.to_string();
-    }
-    log_warn!(
-        "resolution",
-        "am get-current-user failed rc={} out={:?}, defaulting to user 0",
-        res.exit_code,
-        res.output
-    );
-    "0".to_string()
+    crate::util::current_user_id().to_string()
 }
 
 fn restore_from_snapshot(pkg: &str, snap: Option<&GameSnapshot>, cap: GameCapability) {
@@ -470,7 +470,7 @@ fn restore_from_snapshot(pkg: &str, snap: Option<&GameSnapshot>, cap: GameCapabi
 // Post-apply verification (Stage 6)
 // ---------------------------------------------------------------------------
 fn verify_a14_custom_applied(pkg: &str, expected_downscale: &str) -> bool {
-    let res = systemv_capture_both(&format!("cmd game list-configs {pkg}"));
+    let res = capture_tool_both("cmd", &["game", "list-configs", pkg]);
     if res.exit_code != 0 || output_has_error(&res.output) {
         log_error!(
             "resolution",
@@ -518,16 +518,22 @@ fn verify_platform_compat_downscale(pkg: &str, expected_downscale: &str) -> bool
     if IS_DEFAULT!(expected_downscale) {
         return true;
     }
-    let cmd = format!("dumpsys platform_compat | grep -F '{pkg}'");
-    let res = systemv_capture_both(&cmd);
-    if res.exit_code != 0
-        || (!res.output.contains("DOWNSCALED") && !res.output.contains("168419799"))
-    {
+    // Binder dump first (same text as `dumpsys platform_compat`), with
+    // the dumpsys binary as fallback. Only lines naming `pkg` count —
+    // the old shell form grep-filtered first, so another package's
+    // DOWNSCALED marker must not satisfy this check.
+    let text = crate::rbinder::dump_service("platform_compat", &[])
+        .or_else(|| crate::shell::capture_tool("dumpsys", &["platform_compat"]));
+    let hit = text
+        .as_deref()
+        .unwrap_or("")
+        .lines()
+        .filter(|l| l.contains(pkg))
+        .any(|l| l.contains("DOWNSCALED") || l.contains("168419799"));
+    if !hit {
         log_error!(
             "resolution",
-            "verify(A12/A13) platform_compat missing DOWNSCALED pkg={pkg} rc={} out={:?}",
-            res.exit_code,
-            res.output
+            "verify(A12/A13) platform_compat missing DOWNSCALED pkg={pkg}"
         );
         return false;
     }

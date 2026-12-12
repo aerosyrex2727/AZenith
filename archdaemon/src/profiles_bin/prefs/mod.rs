@@ -351,22 +351,19 @@ fn get_stable_refresh_rate() -> u64 {
     let mut samples: Vec<u64> = Vec::new();
 
     for _ in 0..5 {
-        let output = Command::new("dumpsys")
-            .args(["SurfaceFlinger", "--latency"])
-            .output();
-
-        let period = match output {
-            Ok(o) => String::from_utf8_lossy(&o.stdout)
-                .lines()
-                .next()
-                .unwrap_or_default()
-                .trim()
-                .split_whitespace()
-                .next()
-                .unwrap_or_default()
-                .to_string(),
-            Err(_) => String::new(),
-        };
+        let text = crate::rbinder::dump_service("SurfaceFlinger", &["--latency"])
+            .or_else(|| crate::shell::capture_tool("dumpsys", &["SurfaceFlinger", "--latency"]));
+        let period = text
+            .as_deref()
+            .unwrap_or("")
+            .lines()
+            .next()
+            .unwrap_or_default()
+            .trim()
+            .split_whitespace()
+            .next()
+            .unwrap_or_default()
+            .to_string();
 
         if let Ok(period_num) = period.parse::<u64>() {
             if period_num > 0 {

@@ -185,6 +185,36 @@ pub fn run_tool(program: &str, args: &[&str]) -> bool {
         .unwrap_or(false)
 }
 
+/// Direct-exec counterpart of `systemv_capture_both`: merges stdout and
+/// stderr, reports the exit code, but with no 1 KiB truncation — output
+/// is bounded at 64 KiB only as a sanity cap.
+pub fn capture_tool_both(program: &str, args: &[&str]) -> CmdResult {
+    match Command::new(tool_path(program))
+        .args(args)
+        .stdin(Stdio::null())
+        .output()
+    {
+        Ok(output) => {
+            let mut text = String::from_utf8_lossy(&output.stdout).into_owned();
+            text.push_str(&String::from_utf8_lossy(&output.stderr));
+            if text.len() > 65536 {
+                text.truncate(65536);
+            }
+            CmdResult {
+                exit_code: output.status.code().unwrap_or(-1),
+                output: text.trim_end_matches(['\n', '\r']).to_string(),
+            }
+        }
+        Err(e) => {
+            log_error!("shell", "capture_tool_both failed program={program} err={e}");
+            CmdResult {
+                exit_code: -1,
+                output: String::new(),
+            }
+        }
+    }
+}
+
 /// Run `program args…` directly, capturing stdout (lossy UTF-8, trailing
 /// newlines trimmed like `execute_command`). `None` on spawn failure or
 /// non-zero exit; stderr is discarded.

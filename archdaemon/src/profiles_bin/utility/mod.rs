@@ -159,8 +159,27 @@ pub fn fstrim() {
     }
 }
 
+fn set_dnd(filter: i32) -> bool {
+    // INTERRUPTION_FILTER_ALL = 1, INTERRUPTION_FILTER_PRIORITY = 2
+    // (android.app.NotificationManager). Binder first, `cmd` fallback.
+    let code = crate::codes::code(crate::codes::Q_NOTIF_SET_DND);
+    if code != 0 {
+        if let Some(svc) = crate::rbinder::service("notification") {
+            if crate::rbinder::transact("notification", &svc, code, |p| {
+                let _ = p.write_i32(filter);
+            })
+            .is_some()
+            {
+                return true;
+            }
+        }
+    }
+    let arg = if filter == 2 { "priority" } else { "off" };
+    crate::shell::run_tool("cmd", &["notification", "set_dnd", arg])
+}
+
 pub fn enable_dnd() {
-    if systemv("cmd notification set_dnd priority") == 0 {
+    if set_dnd(2) {
         log_info("dnd", "enabled");
     } else {
         log_error("dnd", "enable failed");
@@ -168,7 +187,7 @@ pub fn enable_dnd() {
 }
 
 pub fn disable_dnd() {
-    if systemv("cmd notification set_dnd off") == 0 {
+    if set_dnd(1) {
         log_info("dnd", "disabled");
     } else {
         log_error("dnd", "disable failed");

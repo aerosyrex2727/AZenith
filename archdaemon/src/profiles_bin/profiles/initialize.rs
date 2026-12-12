@@ -35,17 +35,49 @@ pub fn initialize() {
             let b = parts[2].parse::<f32>().unwrap_or(1000.0) / 1000.0;
             let s = parts[3].parse::<f32>().unwrap_or(1000.0) / 1000.0;
 
-            let _ = Command::new("service").args([
-                "call", "SurfaceFlinger", "1015", "i32", "1",
-                "f", &r.to_string(), "f", "0", "f", "0", "f", "0",
-                "f", "0", "f", &g.to_string(), "f", "0", "f", "0",
-                "f", "0", "f", "0", "f", &b.to_string(), "f", "0",
-                "f", "0", "f", "0", "f", "0", "f", "1"
-            ]).status();
+            // Private SurfaceFlinger transactions 1015 (color matrix)
+            // and 1022 (saturation), previously invoked via the
+            // `service call` binary — code numbers unchanged, binder
+            // first with the old spawn as fallback.
+            let matrix = [
+                r, 0.0, 0.0, 0.0,
+                0.0, g, 0.0, 0.0,
+                0.0, 0.0, b, 0.0,
+                0.0, 0.0, 0.0, 1.0,
+            ];
+            let sf = crate::rbinder::service("SurfaceFlinger");
+            let mut done = false;
+            if let Some(binder) = &sf {
+                done = crate::rbinder::transact("SurfaceFlinger", binder, 1015, |p| {
+                    let _ = p.write_i32(1);
+                    for v in matrix {
+                        let _ = p.write_f32(v);
+                    }
+                })
+                .is_some();
+            }
+            if !done {
+                let _ = Command::new("service").args([
+                    "call", "SurfaceFlinger", "1015", "i32", "1",
+                    "f", &r.to_string(), "f", "0", "f", "0", "f", "0",
+                    "f", "0", "f", &g.to_string(), "f", "0", "f", "0",
+                    "f", "0", "f", "0", "f", &b.to_string(), "f", "0",
+                    "f", "0", "f", "0", "f", "0", "f", "1"
+                ]).status();
+            }
 
-            let _ = Command::new("service").args([
-                "call", "SurfaceFlinger", "1022", "f", &s.to_string()
-            ]).status();
+            let mut done = false;
+            if let Some(binder) = &sf {
+                done = crate::rbinder::transact("SurfaceFlinger", binder, 1022, |p| {
+                    let _ = p.write_f32(s);
+                })
+                .is_some();
+            }
+            if !done {
+                let _ = Command::new("service").args([
+                    "call", "SurfaceFlinger", "1022", "f", &s.to_string()
+                ]).status();
+            }
         }
     }
     

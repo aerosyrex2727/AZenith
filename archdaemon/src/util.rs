@@ -163,6 +163,18 @@ pub fn toast(message: &str) {
     }
 }
 
+/// Current foreground user id via `am get-current-user` spawned directly
+/// (no shell). Falls back to user 0 (primary) on any failure.
+pub fn current_user_id() -> i32 {
+    match crate::shell::capture_tool("am", &["get-current-user"]) {
+        Some(out) => out.trim().parse::<i32>().unwrap_or(0),
+        None => {
+            log_warn!("util", "am get-current-user failed, defaulting to user 0");
+            0
+        }
+    }
+}
+
 // ---------------------------------------------------------------------------
 // restart_target_app
 // ---------------------------------------------------------------------------
