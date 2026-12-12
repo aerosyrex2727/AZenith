@@ -28,8 +28,11 @@ pub(crate) const Q_NOTIF_SET_DND: &str =
 pub(crate) const Q_PM_GRANT: &str =
     "android.content.pm.IPackageManager.Stub::TRANSACTION_grantRuntimePermission";
 pub(crate) const Q_APPOPS_SETMODE: &str =
-    "android.app.IAppOpsService.Stub::TRANSACTION_setMode";
+    "com.android.internal.app.IAppOpsService.Stub::TRANSACTION_setMode";
 pub(crate) const Q_DEVICEIDLE_WL: &str =
+    "android.os.IDeviceIdleController.Stub::TRANSACTION_addPowerSaveWhitelistApps";
+/// Pre-rename name; queried alongside the current one, first hit wins.
+pub(crate) const Q_DEVICEIDLE_WL_LEGACY: &str =
     "android.os.IDeviceIdleController.Stub::TRANSACTION_addPowerSaveWhitelist";
 pub(crate) const Q_AM_FORCESTOP: &str =
     "android.app.IActivityManager.Stub::TRANSACTION_forceStopPackage";
@@ -47,11 +50,12 @@ pub(crate) const OP_QUERIES: [(&str, &str); 8] = [
     ("android:get_installed_apps", "android.app.AppOpsManager::OP_GET_INSTALLED_APPS"),
 ];
 
-const CORE_QUERIES: [&str; 5] = [
+const CORE_QUERIES: [&str; 6] = [
     Q_NOTIF_SET_DND,
     Q_PM_GRANT,
     Q_APPOPS_SETMODE,
     Q_DEVICEIDLE_WL,
+    Q_DEVICEIDLE_WL_LEGACY,
     Q_AM_FORCESTOP,
 ];
 

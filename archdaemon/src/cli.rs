@@ -617,7 +617,10 @@ fn binder_appops_set(pkg: &str, opstr: &str, uid: Option<i32>) -> bool {
 }
 
 fn binder_add_whitelist(pkg: &str, user_id: i32) -> bool {
-    let code = crate::codes::code(crate::codes::Q_DEVICEIDLE_WL);
+    let mut code = crate::codes::code(crate::codes::Q_DEVICEIDLE_WL);
+    if code == 0 {
+        code = crate::codes::code(crate::codes::Q_DEVICEIDLE_WL_LEGACY);
+    }
     if code != 0 {
         if let Some(svc) = crate::rbinder::service("deviceidle") {
             if crate::rbinder::transact("deviceidle", &svc, code, |parcel| {
