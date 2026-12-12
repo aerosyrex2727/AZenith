@@ -178,7 +178,7 @@ pub fn process_inotify_events(
     // late (first `record_cmd`) is processed immediately on arming.
     retry_api_file_watches(inotify_fd, ctx, rec);
 
-    let pipe_read = crate::core::JAVA_LOCK_PIPE_READ
+    let pipe_read = crate::core::BINDER_COMPANION_LOCK_PIPE_READ
         .get()
         .map(|p| p.load(std::sync::atomic::Ordering::Relaxed))
         .unwrap_or(-1);
@@ -206,9 +206,9 @@ pub fn process_inotify_events(
         Err(_) => return false,
     }
 
-    // Check java lock pipe
+    // Check binder companion lock pipe
     if fds[1].revents().map_or(false, |r| r & PollFlags::POLLIN != PollFlags::empty()) {
-        crate::core::set_java_daemon_died(true);
+        crate::core::set_binder_companion_died(true);
         return true;
     }
 
@@ -517,12 +517,12 @@ fn process_event(
             notify("Module Update", "Please reboot your device to complete module update.", false, 0, None);
             set("sys.azenith.service", "");
             set("sys.azenith.state", "stopped");
-            crate::core::set_java_daemon_died(true);
+            crate::core::set_binder_companion_died(true);
         }
         "remove" => {
             log_info!("inotify", "module removed action=exit");
             notify("Module Removed", "Please reboot your device to complete module uninstallation.", false, 0, None);
-            crate::core::set_java_daemon_died(true);
+            crate::core::set_binder_companion_died(true);
         }
         "module.prop" => {
             log_info!("inotify", "module.prop modified");

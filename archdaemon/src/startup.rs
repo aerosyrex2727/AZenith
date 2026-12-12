@@ -16,9 +16,9 @@
 
 use crate::android_ffi::{__system_property_foreach, system_property_read_callback};
 use crate::core::{
-    DaemonContext, GAMELIST, JAVA_LOCK_PATH,
+    DaemonContext, GAMELIST, BINDER_COMPANION_LOCK_PATH,
 };
-use crate::io::{check_running_state, is_java_lock_held};
+use crate::io::{check_running_state, is_binder_companion_lock_held};
 use crate::{log_error, log_fatal, log_info, log_warn};
 use crate::module::{check_module_version, is_kanged};
 use crate::profile::init_screenstate_fn;
@@ -322,31 +322,31 @@ fn is_file_empty(path: &str) -> i32 {
 }
 
 // ---------------------------------------------------------------------------
-// wait_for_java_companion
+// wait_for_binder_companion
 // ---------------------------------------------------------------------------
-pub fn wait_for_java_companion(ctx: &mut DaemonContext) {
-    log_info!("startup", "waiting for java companion");
-    let mut java_check_retries = 0i32;
-    const MAX_JAVA_RETRIES: i32 = 120;
+pub fn wait_for_binder_companion(ctx: &mut DaemonContext) {
+    log_info!("startup", "waiting for binder companion");
+    let mut companion_check_retries = 0i32;
+    const MAX_COMPANION_RETRIES: i32 = 120;
 
-    let lock_path = JAVA_LOCK_PATH;
-    ctx.java_lock_path = lock_path.to_string();
+    let lock_path = BINDER_COMPANION_LOCK_PATH;
+    ctx.binder_companion_lock_path = lock_path.to_string();
 
-    while !is_java_lock_held(lock_path) {
-        java_check_retries += 1;
-        if java_check_retries > MAX_JAVA_RETRIES {
-            log_fatal!("startup", "java companion absent retries={}", MAX_JAVA_RETRIES);
-            notify("Daemon Error", "Java companion daemon crashed or failed to start.", false, 0, None);
+    while !is_binder_companion_lock_held(lock_path) {
+        companion_check_retries += 1;
+        if companion_check_retries > MAX_COMPANION_RETRIES {
+            log_fatal!("startup", "binder companion absent retries={}", MAX_COMPANION_RETRIES);
+            notify("Daemon Error", "Binder companion daemon crashed or failed to start.", false, 0, None);
             set("sys.azenith.service", "");
             set("sys.azenith.state", "stopped");
             std::process::exit(1);
         }
-        if java_check_retries <= 1 {
-            log_warn!("startup", "java companion lock not held retry={}", java_check_retries);
+        if companion_check_retries <= 1 {
+            log_warn!("startup", "binder companion lock not held retry={}", companion_check_retries);
         }
         thread::sleep(Duration::from_secs(1));
     }
-    log_info!("startup", "java companion detected");
+    log_info!("startup", "binder companion detected");
 }
 
 // ---------------------------------------------------------------------------

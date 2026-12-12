@@ -22,7 +22,7 @@ use crate::config::resolution::{
 use crate::config::rendering::apply_smart_renderer;
 use crate::core::{
     DaemonContext, ProfileMode,
-    DAEMON_MODES, JAVA_LOCK_PIPE_WRITE, JAVA_LOCK_PIPE_READ,
+    DAEMON_MODES, BINDER_COMPANION_LOCK_PIPE_WRITE, BINDER_COMPANION_LOCK_PIPE_READ,
 };
 use crate::ipc::{process_inotify_events, setup_inotify_watchers};
 use crate::{log_debug, log_error, log_fatal, log_info, log_warn};
@@ -37,7 +37,7 @@ use crate::profile::{
 };
 use crate::proc::{get_pids_of, set_priority, setspid};
 use crate::startup::{
-    init_daemon_context, load_initial_config_files, validateprop, wait_for_java_companion,
+    init_daemon_context, load_initial_config_files, validateprop, wait_for_binder_companion,
 };
 use crate::util::{checkstate, notify, sighandler};
 use crate::{IS_DEFAULT, IS_FALSE, IS_TRUE};
@@ -79,27 +79,27 @@ pub fn main_daemon() -> c_int {
 
     let mut recorder = crate::recorder::Recorder::new();
     recorder.recover(&ctx);
-    wait_for_java_companion(&mut ctx);
+    wait_for_binder_companion(&mut ctx);
 
-    // Java lock pipe
-    let mut java_lock_pipe: [i32; 2] = [-1, -1];
+    // Binder companion lock pipe
+    let mut binder_companion_lock_pipe: [i32; 2] = [-1, -1];
     unsafe {
-        if libc::pipe(java_lock_pipe.as_mut_ptr()) != 0 {
-            log_error!("daemon", "java lock pipe create failed errno={}", std::io::Error::last_os_error());
+        if libc::pipe(binder_companion_lock_pipe.as_mut_ptr()) != 0 {
+            log_error!("daemon", "binder companion lock pipe create failed errno={}", std::io::Error::last_os_error());
         } else {
-            JAVA_LOCK_PIPE_WRITE
+            BINDER_COMPANION_LOCK_PIPE_WRITE
                 .get()
                 .unwrap()
-                .store(java_lock_pipe[1], std::sync::atomic::Ordering::Relaxed);
-            JAVA_LOCK_PIPE_READ
+                .store(binder_companion_lock_pipe[1], std::sync::atomic::Ordering::Relaxed);
+            BINDER_COMPANION_LOCK_PIPE_READ
                 .get()
                 .unwrap()
-                .store(java_lock_pipe[0], std::sync::atomic::Ordering::Relaxed);
+                .store(binder_companion_lock_pipe[0], std::sync::atomic::Ordering::Relaxed);
 
-            let lock_path = ctx.java_lock_path.clone();
-            let pipe_write = java_lock_pipe[1];
+            let lock_path = ctx.binder_companion_lock_path.clone();
+            let pipe_write = binder_companion_lock_pipe[1];
             thread::spawn(move || {
-                java_lock_watcher(lock_path, pipe_write);
+                binder_companion_lock_watcher(lock_path, pipe_write);
             });
         }
     }
@@ -227,10 +227,10 @@ pub fn main_daemon() -> c_int {
             poll_timeout
         );
 
-        if crate::core::java_daemon_died() {
-            log_fatal!("daemon", "java companion lock released, stopping daemon");
+        if crate::core::binder_companion_died() {
+            log_fatal!("daemon", "binder companion lock released, stopping daemon");
             recorder.finalize(&mut ctx, crate::recorder::StopReason::DaemonStop);
-            notify("Daemon Error", "Java companion daemon crashed. Stopping AZenith.", false, 0, None);
+            notify("Daemon Error", "Binder companion daemon crashed. Stopping AZenith.", false, 0, None);
             set("sys.azenith.service", "");
             set("sys.azenith.state", "stopped");
             break;
@@ -623,7 +623,7 @@ fn restart_target_app_inner(pkg: &str) {
     // Note: util::restart_target_app already sleeps 700ms, no additional sleep needed
 }
 
-fn java_lock_watcher(lock_path: String, pipe_write: i32) {
+fn binder_companion_lock_watcher(lock_path: String, pipe_write: i32) {
     let c_path = match std::ffi::CString::new(lock_path.as_str()) {
         Ok(p) => p,
         Err(_) => return,

@@ -51,7 +51,7 @@ pub const MODULE_REMOVE: &str = "/data/adb/modules/AZenith/remove";
 pub const BYPASSCHG_CONFIG: &str = "/data/adb/.config/AZenith/bypasschgconfig";
 pub const APP_MONITOR_FILE: &str = "/data/adb/.config/AZenith/app_status";
 pub const DAEMON_STATE_FILE: &str = "/data/adb/.config/AZenith/daemon_state";
-pub const JAVA_LOCK_PATH: &str = "/data/adb/.config/AZenith/java.lock";
+pub const BINDER_COMPANION_LOCK_PATH: &str = "/data/adb/.config/AZenith/binder_companion.lock";
 pub const PRELAUNCH_FILE: &str = "/data/adb/.config/AZenith/prelaunch";
 
 pub const AZENITH_PROPERTIES: &str = "persist.sys.azenith";
@@ -386,7 +386,7 @@ pub struct DaemonContext {
     pub dnd_enabled: bool,
     pub need_profile_checkup: bool,
     pub pid_retries: i32,
-    pub java_lock_path: String,
+    pub binder_companion_lock_path: String,
     pub config: AZenithConfig,
     pub last_freqoffset: [u8; crate::android_ffi::PROP_VALUE_MAX],
     /// Signature of the inputs that dictate whether `applyfreqbalance` must be
@@ -413,7 +413,7 @@ impl DaemonContext {
             dnd_enabled: false,
             need_profile_checkup: false,
             pid_retries: 0,
-            java_lock_path: JAVA_LOCK_PATH.to_string(),
+            binder_companion_lock_path: BINDER_COMPANION_LOCK_PATH.to_string(),
             config: AZenithConfig::default(),
             last_freqoffset: [0; crate::android_ffi::PROP_VALUE_MAX],
             last_balance_sig: String::new(),
@@ -506,18 +506,18 @@ use std::sync::OnceLock;
 pub static G_GAME_CACHE: OnceLock<std::sync::RwLock<Vec<GameConfig>>> = OnceLock::new();
 pub static G_GAME_CACHE_COUNT: OnceLock<std::sync::atomic::AtomicI32> = OnceLock::new();
 pub static CACHE_MUTEX: OnceLock<std::sync::Mutex<()>> = OnceLock::new();
-pub static JAVA_LOCK_PIPE_WRITE: OnceLock<std::sync::atomic::AtomicI32> = OnceLock::new();
-pub static JAVA_LOCK_PIPE_READ: OnceLock<std::sync::atomic::AtomicI32> = OnceLock::new();
-pub static JAVA_DAEMON_DIED: OnceLock<std::sync::atomic::AtomicBool> = OnceLock::new();
+pub static BINDER_COMPANION_LOCK_PIPE_WRITE: OnceLock<std::sync::atomic::AtomicI32> = OnceLock::new();
+pub static BINDER_COMPANION_LOCK_PIPE_READ: OnceLock<std::sync::atomic::AtomicI32> = OnceLock::new();
+pub static BINDER_COMPANION_DIED: OnceLock<std::sync::atomic::AtomicBool> = OnceLock::new();
 pub static CUSTOM_LOG_TAG: OnceLock<std::sync::Mutex<Option<String>>> = OnceLock::new();
 
 pub fn init_globals() {
     let _ = G_GAME_CACHE.set(std::sync::RwLock::new(Vec::new()));
     let _ = G_GAME_CACHE_COUNT.set(std::sync::atomic::AtomicI32::new(0));
     let _ = CACHE_MUTEX.set(std::sync::Mutex::new(()));
-    let _ = JAVA_LOCK_PIPE_WRITE.set(std::sync::atomic::AtomicI32::new(-1));
-    let _ = JAVA_LOCK_PIPE_READ.set(std::sync::atomic::AtomicI32::new(-1));
-    let _ = JAVA_DAEMON_DIED.set(std::sync::atomic::AtomicBool::new(false));
+    let _ = BINDER_COMPANION_LOCK_PIPE_WRITE.set(std::sync::atomic::AtomicI32::new(-1));
+    let _ = BINDER_COMPANION_LOCK_PIPE_READ.set(std::sync::atomic::AtomicI32::new(-1));
+    let _ = BINDER_COMPANION_DIED.set(std::sync::atomic::AtomicBool::new(false));
     let _ = CUSTOM_LOG_TAG.set(std::sync::Mutex::new(None));
 }
 
@@ -538,15 +538,15 @@ pub fn set_game_cache_count(v: i32) {
     }
 }
 
-pub fn java_daemon_died() -> bool {
-    JAVA_DAEMON_DIED
+pub fn binder_companion_died() -> bool {
+    BINDER_COMPANION_DIED
         .get()
         .map(|c| c.load(std::sync::atomic::Ordering::Relaxed))
         .unwrap_or(false)
 }
 
-pub fn set_java_daemon_died(v: bool) {
-    if let Some(c) = JAVA_DAEMON_DIED.get() {
+pub fn set_binder_companion_died(v: bool) {
+    if let Some(c) = BINDER_COMPANION_DIED.get() {
         c.store(v, std::sync::atomic::Ordering::Relaxed);
     }
 }

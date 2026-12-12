@@ -103,9 +103,9 @@ pub fn is_file_empty(filename: &str) -> i32 {
 }
 
 // ---------------------------------------------------------------------------
-// is_java_lock_held
+// is_binder_companion_lock_held
 // ---------------------------------------------------------------------------
-pub fn is_java_lock_held(lock_path: &str) -> bool {
+pub fn is_binder_companion_lock_held(lock_path: &str) -> bool {
     let fd = match open_rdonly(lock_path) {
         Ok(fd) => fd,
         Err(_) => return false,
