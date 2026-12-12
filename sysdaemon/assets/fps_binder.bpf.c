@@ -15,11 +15,13 @@
  * limitations under the License.
  */
 
-// Kernel side of the binder-tracepoint fps source. Counts one-way frame
-// notifications from the focused app's processes to SurfaceFlinger by
-// filtering the binder_transaction tracepoint in-kernel:
-//   sender tgid in TARGETS, to_proc == CONFIG[0] (surfaceflinger),
-//   TF_ONE_WAY set, code == CONFIG[1] (frame-available transaction).
+// Kernel side of the binder-tracepoint fps source. Records every binder
+// transaction from the focused app's processes to SurfaceFlinger:
+//   sender tgid in TARGETS, to_proc == CONFIG[0] (surfaceflinger), any code.
+// Userspace separates the per-frame transaction class from the rest by
+// (code, flags); the classic one-way frame-available call does not fire on
+// BLAST pipelines, where the producer notifies SurfaceFlinger through
+// SurfaceComposer transactions instead.
 // No userspace text is patched: this is a kernel tracepoint, so nothing in
 // the sender process's memory changes.
 
@@ -36,6 +38,7 @@ struct binder_record {
     u32 sender_tgid;
     u32 to_proc;
     u32 code;
+    u32 flags;
 };
 
 struct {
@@ -88,9 +91,6 @@ int fps_binder(void *ctx)
 {
     struct binder_tp *tp = (struct binder_tp *)ctx;
 
-    if (!(tp->flags & TF_ONE_WAY))
-        return 0;
-
     u32 sender = (u32)(bpf_get_current_pid_tgid() >> 32);
     if (sender == 0)
         return 0;
@@ -101,11 +101,9 @@ int fps_binder(void *ctx)
 
     u32 zero = 0;
     u32 *sf_tgid = bpf_map_lookup_elem(&CONFIG, &zero);
-    u32 one = 1;
-    u32 *code_cfg = bpf_map_lookup_elem(&CONFIG, &one);
-    if (!sf_tgid || !code_cfg || *sf_tgid == 0)
+    if (!sf_tgid || *sf_tgid == 0)
         return 0;
-    if (tp->to_proc != (int)*sf_tgid || tp->code != *code_cfg)
+    if (tp->to_proc != (int)*sf_tgid)
         return 0;
 
     struct binder_record *record = bpf_ringbuf_reserve(&RING_BUF, sizeof(*record), 0);
@@ -116,6 +114,7 @@ int fps_binder(void *ctx)
     record->sender_tgid = sender;
     record->to_proc = (u32)tp->to_proc;
     record->code = tp->code;
+    record->flags = tp->flags;
     bpf_ringbuf_submit(record, 0);
     return 0;
 }

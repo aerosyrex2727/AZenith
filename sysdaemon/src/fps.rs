@@ -1496,6 +1496,9 @@ fn run_binder(forced: Option<Method>, frametime: &FrameTime) -> bool {
     let mut frames_since_attach = false;
     let mut healthy = false;
     let mut tracked = StreamTracker::new();
+    // Diagnostic: per-(code, flags) transaction counts for this window, so
+    // the per-frame class can be identified from the log on real devices.
+    let mut code_counts: HashMap<(u32, u32), u64> = HashMap::new();
     let mut window = Instant::now();
     let mut last_focus = Instant::now();
     let mut last_scan = Instant::now();
@@ -1552,8 +1555,9 @@ fn run_binder(forced: Option<Method>, frametime: &FrameTime) -> bool {
         }
 
         let mut seen = false;
-        probe.drain(|ktime, sender| {
+        probe.drain(|ktime, sender, code, flags| {
             seen = true;
+            *code_counts.entry((code, flags)).or_insert(0) += 1;
             if let Some(us) = tracked.on_event(ktime, u64::from(sender)) {
                 frametime.add_interval_us(us);
             }
@@ -1574,6 +1578,16 @@ fn run_binder(forced: Option<Method>, frametime: &FrameTime) -> bool {
                 let fps = (fps_frames as f32 / elapsed.as_secs_f32()).round() as i64;
                 let _ = publish(fps);
                 frametime.publish_source("binder");
+            }
+            if !code_counts.is_empty() {
+                let mut top: Vec<((u32, u32), u64)> = code_counts.drain().collect();
+                top.sort_by_key(|&(_, n)| std::cmp::Reverse(n));
+                let parts: Vec<String> = top
+                    .iter()
+                    .take(6)
+                    .map(|&((code, flags), n)| format!("code={code} flags={flags:#x} n={n}"))
+                    .collect();
+                info!("binder tx codes: {}", parts.join(" "));
             }
             window = Instant::now();
         }
@@ -1600,7 +1614,7 @@ fn run_binder(_forced: Option<Method>, _frametime: &FrameTime) -> bool {
 
 /// One `binder_record` from `assets/fps_binder.bpf.c`:
 /// `ktime_ns:u64, sender_tgid:u32, to_proc:u32, code:u32`.
-fn parse_binder_record(raw: &[u8]) -> Option<(u64, u32, u32, u32)> {
+fn parse_binder_record(raw: &[u8]) -> Option<(u64, u32, u32, u32, u32)> {
     if raw.len() < 24 {
         return None;
     }
@@ -1608,7 +1622,8 @@ fn parse_binder_record(raw: &[u8]) -> Option<(u64, u32, u32, u32)> {
     let sender = u32::from_ne_bytes(raw[8..12].try_into().ok()?);
     let to_proc = u32::from_ne_bytes(raw[12..16].try_into().ok()?);
     let code = u32::from_ne_bytes(raw[16..20].try_into().ok()?);
-    Some((ktime, sender, to_proc, code))
+    let flags = u32::from_ne_bytes(raw[20..24].try_into().ok()?);
+    Some((ktime, sender, to_proc, code, flags))
 }
 
 /// eBPF side of the binder-tracepoint source. aya loads the object; this
@@ -1625,11 +1640,6 @@ mod binder {
 
     const OBJECT: &[u8] = aya::include_bytes_aligned!("../assets/fps_binder.bpf.o");
     const PROGRAM: &str = "fps_binder";
-    /// Transaction code of `IFrameAvailableListener::onFrameAvailable`
-    /// (`FIRST_CALL_TRANSACTION + 0`). If wrong for a build, the source
-    /// simply never produces frames and supervision falls back.
-    const FRAME_AVAILABLE_CODE: u32 = 1;
-
     pub(super) struct BinderProbe {
         bpf: Ebpf,
         ring: RingBuf<MapData>,
@@ -1691,9 +1701,6 @@ mod binder {
             self.config
                 .set(0, sf_pid as u32, 0)
                 .map_err(|e| format!("cannot set surfaceflinger pid: {e}"))?;
-            self.config
-                .set(1, FRAME_AVAILABLE_CODE, 0)
-                .map_err(|e| format!("cannot set transaction code: {e}"))?;
             Ok(())
         }
 
@@ -1723,10 +1730,12 @@ mod binder {
         }
 
         /// Drain queued records; callback gets `(ktime_ns, sender_tgid)`.
-        pub(super) fn drain(&mut self, mut on_frame: impl FnMut(u64, u32)) {
+        pub(super) fn drain(&mut self, mut on_frame: impl FnMut(u64, u32, u32, u32)) {
             while let Some(item) = self.ring.next() {
-                if let Some((ktime, sender, _, _)) = parse_binder_record(&item) {
-                    on_frame(ktime, sender);
+                if let Some((ktime, sender, code, flags)) =
+                    parse_binder_record(&item).map(|(k, s, _, c, f)| (k, s, c, f))
+                {
+                    on_frame(ktime, sender, code, flags);
                 }
             }
         }
@@ -2384,10 +2393,11 @@ f2000000-f2010000 r-xp 00010000 fd:00 456 /system/lib/libgui.so\n";
         raw[0..8].copy_from_slice(&1_700_000_000_000u64.to_ne_bytes());
         raw[8..12].copy_from_slice(&4242u32.to_ne_bytes());
         raw[12..16].copy_from_slice(&1000u32.to_ne_bytes());
-        raw[16..20].copy_from_slice(&1u32.to_ne_bytes());
+        raw[16..20].copy_from_slice(&1020u32.to_ne_bytes());
+        raw[20..24].copy_from_slice(&1u32.to_ne_bytes());
         assert_eq!(
             parse_binder_record(&raw),
-            Some((1_700_000_000_000, 4242, 1000, 1))
+            Some((1_700_000_000_000, 4242, 1000, 1020, 1))
         );
         assert_eq!(parse_binder_record(&raw[..10]), None);
     }
