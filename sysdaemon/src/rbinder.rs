@@ -22,8 +22,6 @@
 // `None`/`false` and logs; nothing here may exit the process.
 
 use std::collections::HashMap;
-use std::io::Read;
-use std::os::fd::{FromRawFd, OwnedFd};
 use std::sync::{Mutex, OnceLock};
 use std::time::Duration;
 
@@ -138,31 +136,36 @@ pub(crate) fn call_i32(service_name: &str, binder: &SIBinder, code: TransactionC
 
 /// Dump a service by name (the `dumpsys <service> [args]` equivalent),
 /// capturing its text output. `None` when the service/binder is unavailable.
+/// The dump goes to a temp file, not a pipe: a service dump can be far
+/// larger than the 64 KiB pipe buffer, and the dump call only returns once
+/// the writer finishes — reading after the call would deadlock.
 #[allow(dead_code)]
 pub(crate) fn dump_service(name: &str, args: &[&str]) -> Option<String> {
     let binder = service(name)?;
     let proxy = binder.as_proxy()?;
 
-    let mut fds = [0i32; 2];
-    if unsafe { libc::pipe(fds.as_mut_ptr()) } != 0 {
-        warn!("dump_service {name}: pipe() failed");
-        return None;
-    }
-    // Write end: owned by the dump call (closes when the call ends).
-    let write_end = unsafe { OwnedFd::from_raw_fd(fds[1]) };
+    let tmp_path = format!("/data/local/tmp/.azenith_dump_{}.txt", std::process::id());
+    let file = match std::fs::File::create(&tmp_path) {
+        Ok(f) => f,
+        Err(e) => {
+            warn!("dump_service {name}: create temp file failed: {e}");
+            return None;
+        }
+    };
     let arg_strings: Vec<String> = args.iter().map(|a| a.to_string()).collect();
-    let dumped = proxy.dump(write_end, &arg_strings);
+    let dumped = proxy.dump(file, &arg_strings);
     if let Err(e) = dumped {
         debug!("dump_service {name} failed: {e}");
         evict(name);
+        let _ = std::fs::remove_file(&tmp_path);
         return None;
     }
-    let mut read_end = unsafe { std::fs::File::from_raw_fd(fds[0]) };
-    let mut text = String::new();
-    match read_end.read_to_string(&mut text) {
-        Ok(_) => Some(text),
-        Err(e) => {
-            warn!("dump_service {name}: read failed: {e}");
+    let text = std::fs::read_to_string(&tmp_path).ok();
+    let _ = std::fs::remove_file(&tmp_path);
+    match text {
+        Some(t) => Some(t),
+        None => {
+            warn!("dump_service {name}: read temp file failed");
             None
         }
     }
