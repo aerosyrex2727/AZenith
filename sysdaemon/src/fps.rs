@@ -159,6 +159,7 @@ enum Method {
     WindowManager,
     Uprobe,
     SurfaceFlinger,
+    Binder,
 }
 
 impl Method {
@@ -167,29 +168,35 @@ impl Method {
             Method::WindowManager => "windowmanager",
             Method::Uprobe => "uprobe",
             Method::SurfaceFlinger => "surfaceflinger",
+            Method::Binder => "binder",
         }
     }
 
     /// First source tried in automatic mode, in order of preference.
-    /// Frametime-capable sources first: uprobe (100us per-surface), then
-    /// surfaceflinger (1ms global via presentToPresent), then windowmanager
-    /// as last resort (rate only, publishes source "none").
+    /// Binder tracepoint first (frametime-capable, attaches nothing to the
+    /// game process), then surfaceflinger (1ms global via presentToPresent),
+    /// then windowmanager as last resort (rate only, publishes source
+    /// "none"). Uprobe is pin-only now (see explicit_method): it patches the
+    /// focused app's libgui text, which instrumented games must not see.
     fn first_auto() -> Self {
         if UPROBE_SUPPORTED {
-            Method::Uprobe
+            Method::Binder
         } else {
             Method::SurfaceFlinger
         }
     }
 
     /// Next source to try in automatic mode, in order of preference:
-    /// uprobe -> surfaceflinger -> windowmanager -> uprobe (uprobe skipped
-    /// on 32-bit builds where aya is unavailable).
+    /// binder -> surfaceflinger -> windowmanager -> binder (eBPF sources
+    /// skipped on 32-bit builds where aya is unavailable).
     fn next_auto(self) -> Self {
         match self {
-            Method::Uprobe => Method::SurfaceFlinger,
+            Method::Binder => Method::SurfaceFlinger,
+            Method::Uprobe => {
+                if UPROBE_SUPPORTED { Method::Binder } else { Method::SurfaceFlinger }
+            }
             Method::SurfaceFlinger => Method::WindowManager,
-            Method::WindowManager if UPROBE_SUPPORTED => Method::Uprobe,
+            Method::WindowManager if UPROBE_SUPPORTED => Method::Binder,
             Method::WindowManager => Method::SurfaceFlinger,
         }
     }
@@ -890,6 +897,7 @@ fn supervise() {
             Method::WindowManager => run_windmanager(forced, &frametime),
             Method::Uprobe => run_uprobe(forced, &frametime),
             Method::SurfaceFlinger => run_surfaceflinger(forced, &frametime),
+            Method::Binder => run_binder(forced, &frametime),
         };
 
         // The gate closed: not a source failure, so no fallback and no retry delay. The source
@@ -938,6 +946,14 @@ fn explicit_method() -> Option<Method> {
     match raw.trim().to_ascii_lowercase().as_str() {
         "" => None,
         "use_sf" => Some(Method::SurfaceFlinger),
+        "use_binder" | "use_tracepoint" => {
+            if UPROBE_SUPPORTED {
+                Some(Method::Binder)
+            } else {
+                warn!("fps method=binder is unavailable on 32-bit builds");
+                None
+            }
+        }
         "use_windmanager" => Some(Method::WindowManager),
         "use_uprobe" | "use_ebpf" => {
             if UPROBE_SUPPORTED {
@@ -1450,6 +1466,282 @@ fn run_uprobe(_forced: Option<Method>, _frametime: &FrameTime) -> bool {
     false
 }
 
+/// Count frames from binder frame-available transactions to SurfaceFlinger
+/// via a raw tracepoint. Nothing is patched in any userspace process; the
+/// kernel filters by sender tgid (focused package's pids) and SurfaceFlinger
+/// as receiver. Returns `false` when the tracepoint cannot be used or the
+/// attach never produces a frame, so automatic mode can fall back.
+#[cfg(target_pointer_width = "64")]
+fn run_binder(forced: Option<Method>, frametime: &FrameTime) -> bool {
+    let mut probe = match binder::BinderProbe::new() {
+        Ok(probe) => probe,
+        Err(e) => {
+            warn!("binder fps source unavailable: {e}");
+            return false;
+        }
+    };
+
+    info!("fps source starting method=binder out={FPS_FILE}");
+    let _ = fs::create_dir_all(FPS_DIR);
+    frametime.begin_source("binder", "binder_start");
+
+    let mut focused: Option<(String, i32, i32)> = None;
+    let mut targets: Vec<i32> = Vec::new();
+    let mut sf_pid: Option<i32> = None;
+    let mut attached_at: Option<Instant> = None;
+    let mut frames_since_attach = false;
+    let mut healthy = false;
+    let mut tracked = StreamTracker::new();
+    let mut window = Instant::now();
+    let mut last_focus = Instant::now();
+    let mut last_scan = Instant::now();
+    let mut last_flag_check = Instant::now();
+
+    loop {
+        if !active() {
+            info!("gate closed, stopping the fps source");
+            return true;
+        }
+
+        if last_flag_check.elapsed() >= FLAG_CHECK_INTERVAL {
+            last_flag_check = Instant::now();
+            if explicit_method() != forced {
+                info!("fps method flag changed, restarting the fps source");
+                return true;
+            }
+        }
+
+        if last_focus.elapsed() >= uprobe::FOCUS_INTERVAL {
+            last_focus = Instant::now();
+            let now_focused = uprobe::focused_app();
+            let changed = now_focused != focused;
+
+            if changed || last_scan.elapsed() >= uprobe::TARGET_REFRESH {
+                last_scan = Instant::now();
+                focused = now_focused;
+                let now_sf = binder::surfaceflinger_pid();
+                let pids = match &focused {
+                    Some((package, uid, pid)) => uprobe::target_pids(package, *uid, *pid),
+                    None => Vec::new(),
+                };
+
+                if changed || pids != targets || now_sf != sf_pid {
+                    targets = pids;
+                    sf_pid = now_sf;
+                    tracked.reset();
+                    window = Instant::now();
+                    frames_since_attach = false;
+                    attached_at = if targets.is_empty() || sf_pid.is_none() {
+                        None
+                    } else {
+                        Some(Instant::now())
+                    };
+                    if let Err(e) = probe.sync(&targets, sf_pid) {
+                        warn!("binder fps sync failed: {e}");
+                        return false;
+                    }
+                    if sf_pid.is_some() && !targets.is_empty() {
+                        info!("binder fps targets={targets:?} surfaceflinger_pid={sf_pid:?}");
+                    }
+                }
+            }
+        }
+
+        let mut seen = false;
+        probe.drain(|ktime, sender| {
+            seen = true;
+            if let Some(us) = tracked.on_event(ktime, u64::from(sender)) {
+                frametime.add_interval_us(us);
+            }
+        });
+
+        if seen {
+            frames_since_attach = true;
+            if !healthy {
+                healthy = true;
+                info!("binder fps source is publishing to {FPS_FILE}");
+            }
+        }
+
+        let elapsed = window.elapsed();
+        if elapsed >= PUBLISH_INTERVAL {
+            let fps_frames = tracked.close_window();
+            if healthy && active() {
+                let fps = (fps_frames as f32 / elapsed.as_secs_f32()).round() as i64;
+                let _ = publish(fps);
+                frametime.publish_source("binder");
+            }
+            window = Instant::now();
+        }
+
+        if !frames_since_attach
+            && attached_at.is_some_and(|started| started.elapsed() >= CLIENT_STARTUP_TIMEOUT)
+        {
+            warn!(
+                "binder fps attached targets={targets:?} sf={sf_pid:?} but produced no frames in {}s, giving up",
+                CLIENT_STARTUP_TIMEOUT.as_secs()
+            );
+            return false;
+        }
+
+        thread::sleep(uprobe::POLL_INTERVAL);
+    }
+}
+
+/// The binder source needs aya, which has no 32-bit Android support.
+#[cfg(not(target_pointer_width = "64"))]
+fn run_binder(_forced: Option<Method>, _frametime: &FrameTime) -> bool {
+    false
+}
+
+/// One `binder_record` from `assets/fps_binder.bpf.c`:
+/// `ktime_ns:u64, sender_tgid:u32, to_proc:u32, code:u32`.
+fn parse_binder_record(raw: &[u8]) -> Option<(u64, u32, u32, u32)> {
+    if raw.len() < 24 {
+        return None;
+    }
+    let ktime = u64::from_ne_bytes(raw[0..8].try_into().ok()?);
+    let sender = u32::from_ne_bytes(raw[8..12].try_into().ok()?);
+    let to_proc = u32::from_ne_bytes(raw[12..16].try_into().ok()?);
+    let code = u32::from_ne_bytes(raw[16..20].try_into().ok()?);
+    Some((ktime, sender, to_proc, code))
+}
+
+/// eBPF side of the binder-tracepoint source. aya loads the object; this
+/// wrapper owns the ring buffer, the target set and the single link.
+#[cfg(target_pointer_width = "64")]
+mod binder {
+    use aya::maps::{Array, HashMap, MapData, RingBuf};
+    use aya::programs::RawTracePoint;
+    use aya::Ebpf;
+    use std::convert::TryInto;
+    use std::fs;
+
+    use super::parse_binder_record;
+
+    const OBJECT: &[u8] = aya::include_bytes_aligned!("../assets/fps_binder.bpf.o");
+    const PROGRAM: &str = "fps_binder";
+    /// Transaction code of `IFrameAvailableListener::onFrameAvailable`
+    /// (`FIRST_CALL_TRANSACTION + 0`). If wrong for a build, the source
+    /// simply never produces frames and supervision falls back.
+    const FRAME_AVAILABLE_CODE: u32 = 1;
+
+    pub(super) struct BinderProbe {
+        bpf: Ebpf,
+        ring: RingBuf<MapData>,
+        targets: HashMap<MapData, u32, u8>,
+        config: Array<MapData, u32>,
+        link: Option<aya::programs::raw_trace_point::RawTracePointLinkId>,
+        loaded: bool,
+    }
+
+    impl BinderProbe {
+        pub(super) fn new() -> Result<Self, String> {
+            super::uprobe::bump_memlock();
+            let mut bpf = Ebpf::load(OBJECT)
+                .map_err(|e| format!("cannot load the bpf object: {e}"))?;
+            let ring = bpf
+                .take_map("RING_BUF")
+                .ok_or_else(|| "bpf object has no RING_BUF map".to_string())?
+                .try_into()
+                .map_err(|e| format!("cannot open RING_BUF: {e}"))?;
+            let targets = bpf
+                .take_map("TARGETS")
+                .ok_or_else(|| "bpf object has no TARGETS map".to_string())?
+                .try_into()
+                .map_err(|e| format!("cannot open TARGETS: {e}"))?;
+            let config = bpf
+                .take_map("CONFIG")
+                .ok_or_else(|| "bpf object has no CONFIG map".to_string())?
+                .try_into()
+                .map_err(|e| format!("cannot open CONFIG: {e}"))?;
+            Ok(Self { bpf, ring, targets, config, link: None, loaded: false })
+        }
+
+        fn attach(&mut self, sf_pid: i32) -> Result<(), String> {
+            if !self.loaded {
+                let program: &mut RawTracePoint = self
+                    .bpf
+                    .program_mut(PROGRAM)
+                    .ok_or_else(|| format!("bpf object has no {PROGRAM} program"))?
+                    .try_into()
+                    .map_err(|e| format!("{PROGRAM} is not a raw tracepoint program: {e}"))?;
+                program.load().map_err(|e| format!("cannot load {PROGRAM}: {e}"))?;
+                self.loaded = true;
+            }
+            if self.link.is_none() {
+                let program: &mut RawTracePoint = self
+                    .bpf
+                    .program_mut(PROGRAM)
+                    .ok_or_else(|| format!("bpf object has no {PROGRAM} program"))?
+                    .try_into()
+                    .map_err(|e| format!("{PROGRAM} is not a raw tracepoint program: {e}"))?;
+                let id = program
+                    .attach("binder_transaction")
+                    .map_err(|e| format!("cannot attach binder_transaction: {e}"))?;
+                self.link = Some(id);
+            }
+            self.config
+                .set(0, sf_pid as u32, 0)
+                .map_err(|e| format!("cannot set surfaceflinger pid: {e}"))?;
+            self.config
+                .set(1, FRAME_AVAILABLE_CODE, 0)
+                .map_err(|e| format!("cannot set transaction code: {e}"))?;
+            Ok(())
+        }
+
+        /// Replace the sender tgid set and (when known) the receiver pid.
+        pub(super) fn sync(&mut self, pids: &[i32], sf_pid: Option<i32>) -> Result<(), String> {
+            let existing: Vec<u32> =
+                self.targets.keys().filter_map(|k| k.ok()).collect();
+            for key in existing {
+                if !pids.contains(&(key as i32)) {
+                    let _ = self.targets.remove(&key);
+                }
+            }
+            for pid in pids {
+                self.targets
+                    .insert(*pid as u32, 1u8, 0)
+                    .map_err(|e| format!("cannot insert target pid {pid}: {e}"))?;
+            }
+            match sf_pid {
+                Some(pid) => self.attach(pid),
+                None => {
+                    self.config
+                        .set(0, 0, 0)
+                        .map_err(|e| format!("cannot clear surfaceflinger pid: {e}"))?;
+                    Ok(())
+                }
+            }
+        }
+
+        /// Drain queued records; callback gets `(ktime_ns, sender_tgid)`.
+        pub(super) fn drain(&mut self, mut on_frame: impl FnMut(u64, u32)) {
+            while let Some(item) = self.ring.next() {
+                if let Some((ktime, sender, _, _)) = parse_binder_record(&item) {
+                    on_frame(ktime, sender);
+                }
+            }
+        }
+    }
+
+    /// Pid of the SurfaceFlinger process, by `/proc/<pid>/comm`.
+    pub(super) fn surfaceflinger_pid() -> Option<i32> {
+        for entry in fs::read_dir("/proc").ok()? {
+            let Ok(entry) = entry else { continue };
+            let Ok(pid) = entry.file_name().to_string_lossy().parse::<i32>() else {
+                continue;
+            };
+            if let Ok(comm) = fs::read_to_string(format!("/proc/{pid}/comm")) {
+                if comm.trim() == "surfaceflinger" {
+                    return Some(pid);
+                }
+            }
+        }
+        None
+    }
+}
+
 /// eBPF side of the uprobe source. aya does the loading; this wrapper only owns the object, the
 /// links for the current pid and the ring buffer.
 #[cfg(target_pointer_width = "64")]
@@ -1715,7 +2007,7 @@ mod uprobe {
     }
 
     /// Older kernels account BPF maps against RLIMIT_MEMLOCK; raise it before loading.
-    fn bump_memlock() {
+    pub(super) fn bump_memlock() {
         let unlimited =
             libc::rlimit { rlim_cur: libc::RLIM_INFINITY, rlim_max: libc::RLIM_INFINITY };
         // SAFETY: `unlimited` is a valid rlimit and setrlimit only reads it.
@@ -2067,14 +2359,30 @@ f2000000-f2010000 r-xp 00010000 fd:00 456 /system/lib/libgui.so\n";
     }
 
     #[test]
-    fn fallback_order_uprobe_sf_windowmanager() {
-        // Order is uprobe -> surfaceflinger -> windowmanager -> uprobe
-        // (frametime-capable sources first; windowmanager is last resort).
+    fn fallback_order_binder_sf_windowmanager() {
+        // Order is binder -> surfaceflinger -> windowmanager -> binder
+        // (frametime-capable sources first; windowmanager is last resort;
+        // uprobe is pin-only and falls through to binder).
         let first = Method::first_auto();
-        assert_eq!(first, Method::Uprobe, "64-bit builds try uprobe first");
-        assert_eq!(Method::Uprobe.next_auto(), Method::SurfaceFlinger);
+        assert_eq!(first, Method::Binder, "64-bit builds try binder first");
+        assert_eq!(Method::Binder.next_auto(), Method::SurfaceFlinger);
         assert_eq!(Method::SurfaceFlinger.next_auto(), Method::WindowManager);
-        assert_eq!(Method::WindowManager.next_auto(), Method::Uprobe);
+        assert_eq!(Method::WindowManager.next_auto(), Method::Binder);
+        assert_eq!(Method::Uprobe.next_auto(), Method::Binder);
+    }
+
+    #[test]
+    fn binder_record_parsing() {
+        let mut raw = [0u8; 24];
+        raw[0..8].copy_from_slice(&1_700_000_000_000u64.to_ne_bytes());
+        raw[8..12].copy_from_slice(&4242u32.to_ne_bytes());
+        raw[12..16].copy_from_slice(&1000u32.to_ne_bytes());
+        raw[16..20].copy_from_slice(&1u32.to_ne_bytes());
+        assert_eq!(
+            parse_binder_record(&raw),
+            Some((1_700_000_000_000, 4242, 1000, 1))
+        );
+        assert_eq!(parse_binder_record(&raw[..10]), None);
     }
 
     #[test]
