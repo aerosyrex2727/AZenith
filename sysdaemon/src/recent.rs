@@ -30,7 +30,7 @@
 use crate::log::debug;
 use crate::rbinder;
 
-/// Maximum number of tasks, same as the java companion.
+/// Maximum number of tasks kept in the recents list.
 const MAX_TASKS: u32 = 30;
 /// User 0 (the owner), the daemon runs as root and reads the owner recents.
 const USER_ID: u32 = 0;

@@ -751,8 +751,8 @@ pub(crate) fn previous_refresh() -> i32 {
     cur
 }
 
-/// Focused app of the previous run (written by us or by the java companion), so
-/// a restart keeps the app that is really on screen.
+/// Focused app of the previous run (written by an earlier instance of this
+/// daemon), so a restart keeps the app that is really on screen.
 fn previous_focus() -> Option<(String, i32, i32)> {
     let text = fs::read_to_string(STATUS_FILE).ok()?;
     let line = text.lines().find(|l| l.starts_with("focused_app "))?;

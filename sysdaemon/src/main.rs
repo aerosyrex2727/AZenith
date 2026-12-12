@@ -14,13 +14,13 @@
 //
 // AZenith app monitor daemon — pure binder, no shell fork, no profile logic.
 //
-// This is the native replacement for the Java companion daemon (AppMonitor.kt).
+// Companion to the service daemon: observes apps over binder only.
 // It only observes and publishes:
 //
 //   <cfg>/app_status      focused app (package/pid/uid) + screen/battery/zen state
 //   <cfg>/background_apps recently used user apps + their live pids
 //
-//   <cfg>/java.lock       instance lock (also used by the C daemon to detect us)
+//   <cfg>/binder_companion.lock instance lock (archdaemon detects us through it)
 //   <cfg>/sysmon.log      log, crash information, bounded in size (rotated)
 //
 // Module layout:
@@ -132,8 +132,8 @@ pub(crate) const CFG_DIR: &str = "/data/adb/.config/AZenith";
 pub(crate) const STATUS_FILE: &str = "/data/adb/.config/AZenith/app_status";
 /// Recently used user apps and their pids.
 pub(crate) const BACKGROUND_FILE: &str = "/data/adb/.config/AZenith/background_apps";
-/// Instance lock (java.lock: the same file the Java companion used).
-pub(crate) const LOCK_FILE: &str = "/data/adb/.config/AZenith/java.lock";
+/// Instance lock, shared with archdaemon's liveness probe/watcher.
+pub(crate) const LOCK_FILE: &str = "/data/adb/.config/AZenith/binder_companion.lock";
 
 fn main() {
     if unsafe { libc::getuid() } != 0 {
