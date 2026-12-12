@@ -103,23 +103,13 @@ fn main() {
         set_codes(c);
         let known: Vec<String> = procs::scan_apps().iter().map(|a| a.pkg.clone()).collect();
         eprintln!("known={}", known.len());
-        let task = service(c"activity_task", c"android.app.IActivityTaskManager");
         let code = codes().tasks;
         eprintln!("getTasks code={code}");
-        let list = if !task.is_null() && code != 0 {
-            recent::task_packages(task, code, &known)
-        } else {
-            None
-        };
+        let list = recent::task_packages(code, &known);
         let list = list.or_else(|| {
-            let am = service(c"activity", c"android.app.IActivityManager");
-            if am.is_null() {
-                eprintln!("am_null");
-                std::process::exit(1);
-            }
             let code = codes().recent_tasks;
             eprintln!("getRecentTasks code={code}");
-            recent::recent_packages(am, code, &known)
+            recent::recent_packages(code, &known)
         });
         match list {
             Some(list) => {
@@ -218,23 +208,12 @@ fn main() {
     thread::spawn(move || {
         // getTasks returns the complete task list; getRecentTasks only returns
         // the focused task on Android 16 and is kept as the fallback.
-        let task = service(c"activity_task", c"android.app.IActivityTaskManager");
-        let am = service(c"activity", c"android.app.IActivityManager");
         loop {
             thread::sleep(std::time::Duration::from_secs(2));
             state::cleanup_stale();
             let known = state::known_apps();
-            let list = if !task.is_null() && codes().tasks != 0 {
-                recent::task_packages(task, codes().tasks, &known)
-            } else {
-                None
-            };
-            let list = list.or_else(|| {
-                if am.is_null() || codes().recent_tasks == 0 {
-                    return None;
-                }
-                recent::recent_packages(am, codes().recent_tasks, &known)
-            });
+            let list = recent::task_packages(codes().tasks, &known)
+                .or_else(|| recent::recent_packages(codes().recent_tasks, &known));
             if let Some(list) = list {
                 state::set_recent(list);
             }

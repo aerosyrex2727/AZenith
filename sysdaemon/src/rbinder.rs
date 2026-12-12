@@ -127,6 +127,27 @@ pub(crate) fn transact(
     }
 }
 
+/// Reassemble a reply parcel's remaining payload word by word, mirroring
+/// the old NDK `parcel_words`: read i32s until the parcel runs out (10 MiB
+/// cap), `None` when nothing could be read. Callers scan the bytes for
+/// framework structs whose layout changes per Android version.
+pub(crate) fn parcel_words(reply: &mut Parcel) -> Option<Vec<u8>> {
+    const MAX_BYTES: usize = 10 * 1024 * 1024;
+    let mut out = Vec::new();
+    loop {
+        match reply.read_i32() {
+            Ok(v) => {
+                if out.len() + 4 > MAX_BYTES {
+                    return None;
+                }
+                out.extend_from_slice(&v.to_le_bytes());
+            }
+            Err(_) => break,
+        }
+    }
+    (!out.is_empty()).then_some(out)
+}
+
 /// Convenience for the common i32-result transactions.
 #[allow(dead_code)]
 pub(crate) fn call_i32(service_name: &str, binder: &SIBinder, code: TransactionCode) -> Option<i32> {
