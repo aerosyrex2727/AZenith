@@ -50,6 +50,7 @@ use crate::bypass::{
 use crate::cli::{
     clearlogs, expose_telemetry_access,
     grant_app_permissions, handle_add_rules, handle_config_get, handle_config_set, handle_log,
+    handle_utility_call,
     handle_prelaunch, handle_verboselog, handle_profile, hidenotifications, print_help,
     printversion, require_daemon_running, restart_service, shownotifications,
 };
@@ -181,6 +182,40 @@ fn real_main() -> c_int {
             args.len() as i32,
             args.iter().map(|s| s.as_str()).collect::<Vec<&str>>().as_slice(),
         );
+    }
+    // Former sys.azenith-profilesettings utility commands, now zx flags.
+    // Like --config-*, these need root (checked above) but not the daemon.
+    if matches!(
+        cmd.as_str(),
+        "--set-governor"
+            | "--set-performance-governor"
+            | "--set-io-scheduler"
+            | "--set-mali-governor"
+            | "--set-thermalcore"
+            | "--check-mali-path"
+            | "--fstrim"
+            | "--enable-dnd"
+            | "--disable-dnd"
+            | "--set-refresh-rates"
+            | "--set-render"
+            | "--prefs"
+    ) {
+        let needs_arg = matches!(
+            cmd.as_str(),
+            "--set-governor"
+                | "--set-performance-governor"
+                | "--set-io-scheduler"
+                | "--set-mali-governor"
+                | "--set-thermalcore"
+                | "--set-refresh-rates"
+                | "--set-render"
+        );
+        if needs_arg && args.len() < 3 {
+            eprintln!("Usage: {cmd} <VALUE>");
+            return 1;
+        }
+        let arg = if needs_arg { args[2].as_str() } else { "" };
+        return handle_utility_call(cmd, arg);
     }
 
     // Commands below require the daemon to be running

@@ -18,7 +18,7 @@ mod android_ffi;
 mod utils;
 mod chipsets;
 mod profiles;
-mod prefs;
+pub(crate) mod prefs;
 pub(crate) mod utility;
 
 use std::path::Path;

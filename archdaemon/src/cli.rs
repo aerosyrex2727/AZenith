@@ -81,6 +81,33 @@ pub fn handle_config_set(argc: i32, argv: &[&str]) -> c_int {
     0
 }
 
+// ---------------------------------------------------------------------------
+// handle_utility_call — former sys.azenith-profilesettings commands, now
+// flags on this CLI (zx --set-governor <gov>, zx --set-render <type>, ...).
+// `arg` is "" for the no-argument commands.
+// ---------------------------------------------------------------------------
+pub fn handle_utility_call(cmd: &str, arg: &str) -> c_int {
+    use crate::profiles_bin::utility;
+    match cmd {
+        "--set-governor" | "--set-performance-governor" => utility::setsgov(arg),
+        "--set-io-scheduler" => utility::sets_io(arg),
+        "--set-mali-governor" => utility::sets_mali_gov(arg),
+        "--set-thermalcore" => utility::setthermalcore(arg),
+        "--check-mali-path" => utility::check_mali_path(),
+        "--fstrim" => utility::fstrim(),
+        "--enable-dnd" => utility::enable_dnd(),
+        "--disable-dnd" => utility::disable_dnd(),
+        "--set-refresh-rates" => utility::setrefreshrates(arg),
+        "--set-render" => utility::setrender(arg),
+        "--prefs" => {
+            crate::profiles_bin::prefs::prefsettings();
+            let _ = systemv("sync");
+        }
+        _ => return 1,
+    }
+    0
+}
+
 /// Per-package fps rules file read by sysdaemon's fps supervisor.
 pub const FPS_RULES_PATH: &str = "/data/adb/.config/AZenith/debug/fps_rules";
 
@@ -326,6 +353,21 @@ pub fn print_help() {
     println!("                               Update a configuration field in config.json");
     println!("     -aR,   --add-rules <PKG> <RULE>");
     println!("                               Add a per-package fps rule (known: noUprobe)");
+    println!("            --set-governor <GOV> Set CPU governor now (alias --set-performance-governor)");
+    println!("            --set-io-scheduler <SCHED>");
+    println!("                               Set block I/O scheduler now");
+    println!("            --set-mali-governor <GOV>");
+    println!("                               Set Mali GPU governor now");
+    println!("            --set-thermalcore <0|1>");
+    println!("                               Start/stop thermalcore daemon");
+    println!("            --check-mali-path  Print whether a Mali GPU devfreq path exists");
+    println!("            --fstrim           Trim filesystems now");
+    println!("            --enable-dnd / --disable-dnd");
+    println!("                               Toggle Do Not Disturb now");
+    println!("            --set-refresh-rates <HZ>");
+    println!("                               Apply a display refresh rate now");
+    println!("            --set-render <TYPE> Set HWUI/RenderEngine renderer now");
+    println!("            --prefs            Apply preference tweaks now");
     println!("     -pl,   --prelaunch <PKG>  Apply per-app config before launching a game");
     println!();
     println!("     preload [OPTIONS] <PATHS> Run vmtouch-compatible page-cache preloader");
