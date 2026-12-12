@@ -11,7 +11,7 @@ recorder.
 
 > Companion project notes: this repo also ships `sysdaemon` (app monitor
 > + pure-Binder/eBPF FPS supervisor), `thermalcore` (thermal telemetry),
-> `binprofiles` (`sys.azenith-profilesettings`, profile & utility helper),
+> `profiles_bin` (profile & utility submodule inside `azenith-service`, formerly `binprofiles`),
 > `archconfig` (shared JSON config crate), and the `manager` app (Manager
 > UI, AZenith Space, and Sidepanel). Those are referenced where relevant
 > but are not part of this crate.
@@ -30,7 +30,7 @@ telemetry recording for packages listed in
 `gamelist/azenithApplist.json`.
 
 Actual CPU/GPU/I/O sysfs profile writes and utility commands are
-delegated to `sys.azenith-profilesettings` (`binprofiles`). The
+handled by the in-binary `profiles_bin` submodule. The
 `azenith-service` binary also embeds the `vmtouch`-compatible `preload`
 engine both as a `preload` subcommand and as a multicall shim
 (`sys.azenith-preloadbin` / `preloadbin` / `vmtouch`).
@@ -88,9 +88,9 @@ archdaemon/
 | `startup` | `verify_system_integrity`, `wait_for_java_companion`, `load_initial_config_files`, `validateprop` (`migrate_props_to_json_once`) |
 | `ipc` | Raw `libc` inotify watchers on config/gamelist/module dirs and specific API files; 100 ms/250 ms debounced reloads |
 | `monitor` | `app_status` parsing, `get_visible_package`, lock-free `azenithApplist.json` reload + app mirror |
-| `profile` | `run_profiler` (calls `sys.azenith-profilesettings`), Auto/Manual mode, Prelaunch, per-app overrides & restore |
-| `config::rendering` | Smart renderer override (`debug.hwui.renderer`, `sys.azenith-profilesettings setrender`) |
-| `config::refresh_rate` | Dynamic refresh rate read (`app_status`) and apply (`sys.azenith-profilesettings setrefreshrates`) |
+| `profile` | `run_profiler` (exec-self `--profiles-run` into `profiles_bin`), Auto/Manual mode, Prelaunch, per-app overrides & restore |
+| `config::rendering` | Smart renderer override (`debug.hwui.renderer`, `profiles_bin` utility `setrender`) |
+| `config::refresh_rate` | Dynamic refresh rate read (`app_status`) and apply (`profiles_bin` utility `setrefreshrates`) |
 | `config::resolution` | Android 12–16 `cmd game` / `device_config` resolution & FPS downscale, pre-apply snapshot, post-apply verify & restore |
 | `config::state` | `daemon_state` persistence/restore (renderer, refresh rate, DND, cur_mode, standby target) |
 | `bypass` | 78-node `BYPASS_LIST`, dynamic Standby Charge (20% floor, 2% hysteresis), write-ahead `pending_restore`, `-cbc`/`-tb` diagnostics |
@@ -231,7 +231,7 @@ hardlinks), `-i <pat>` (ignore), `-I <pat>` (include), `-b <file>`
 | `-hn`, `--hidenotifications` / `-sn`, `--shownotifications` | Hide or re-post current profile notification |
 | `-bpl`, `--bypasspathlist` | Print all 78 Standby Charge nodes and existence status |
 | `-rp`, `--restorepending` | Replay `bypasschgconfig/pending_restore` |
-| `-rr`, `--rerun` | Daemonize and run `sys.azenith-profilesettings restartservice` |
+| `-rr`, `--rerun` | Daemonize and run `restartservice` in-process (no sub-binary) |
 | `-sa`, `--setup-access` | Mirror API/config files, `chmod` telemetry nodes, grant app permissions/whitelist |
 | `-actv`, `--appactivity` | Launch `zx.azenith/.MainActivity` |
 | `--config-get <KEY>` | Read a key from `config.json` (migrates legacy props first if needed) |
@@ -302,7 +302,7 @@ directory watch so 1 Hz `current_fps` updates do not wake the daemon).
 |---|---|
 | `sys.azenith.state` | `running` / `stopped` |
 | `sys.azenith.service` | Daemon PID or empty |
-| `sys.azenith.litemode` | `0` / `1` (read by `sys.azenith-profilesettings`) |
+| `sys.azenith.litemode` | `0` / `1` (read by `profiles_bin`) |
 | `persist.sys.rynx.learning_enabled` | Set to `true` for `thermalcore` |
 | `persist.sys.rynx.thermalcore-bigdata.path` | Set to `/data/adb/.config/AZenith/debug` |
 | `debug.hwui.renderer`, `ro.build.version.sdk` | Read-only system queries |
@@ -326,8 +326,8 @@ At startup, `validateprop()` calls `migrate_props_to_json_once()`:
 ### 9.1 Profile delegation
 
 `run_profiler(mode)` writes `API/current_profile` (+ app mirror) and
-delegates actual CPU/GPU/I/O/chipset sysfs tuning to
-`sys.azenith-profilesettings <0|1|2|3>` (`binprofiles`). `archdaemon`
+delegates actual CPU/GPU/I/O/chipset sysfs tuning to the in-binary
+`profiles_bin` submodule (exec-self `--profiles-run <0|1|2|3>`). `archdaemon`
 itself owns game detection, per-app overrides (lite mode, DND, refresh
 rate, renderer, Android 12–16 `cmd game` resolution/FPS downscale, PID
 `nice -20` + RT I/O priority, sidepanel broadcast), and state restoration.
@@ -353,7 +353,7 @@ rate, renderer, Android 12–16 `cmd game` resolution/FPS downscale, PID
   and overrides before `am start` with a **12 s** grace window so the
   game is not force-stopped or restarted mid-launch.
 * **`freq_offset` transitions**: runs
-  `sys.azenith-profilesettings applyfreqbalance` only when
+  `profiles_bin` applyfreqbalance (exec-self) only when
   `(freq_offset, screen_state, cur_mode)` changes in Balanced/Eco.
 
 ### 9.3 In-process game preloading (`src/preload/`)

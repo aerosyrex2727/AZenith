@@ -11,7 +11,7 @@ self-tests.
 > Companion project notes: this repo also ships `archdaemon` (the core
 > performance daemon that consumes `app_status`, `background_apps`,
 > `current_fps`, and `current_frametime`), `thermalcore` (thermal
-> telemetry), `binprofiles` (`sys.azenith-profilesettings`), `archconfig`
+> telemetry), `profiles_bin` submodule inside archdaemon (formerly `binprofiles`), `archconfig`
 > (shared JSON config crate), and the `manager` app (Manager UI, AZenith
 > Space, and Sidepanel). Those are referenced where relevant but are not
 > part of this crate.
