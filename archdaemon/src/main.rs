@@ -40,6 +40,7 @@ mod recorder;
 mod shell;
 mod startup;
 mod sysprop;
+mod thermalcore_bin;
 mod util;
 mod version;
 
@@ -90,6 +91,21 @@ fn real_main() -> c_int {
             .map(|s| s.to_string_lossy().into_owned())
             .collect();
         return profiles_bin::run(args);
+    }
+
+    // Multicall: the former sys.azenith-rianixiathermalcore binary now
+    // lives in this binary (module `thermalcore_bin`) and is reached by name.
+    if prog == "sys.azenith-rianixiathermalcore" {
+        let args: Vec<String> = os_args
+            .iter()
+            .map(|s| s.to_string_lossy().into_owned())
+            .collect();
+        return thermalcore_bin::daemon_entry::run(args);
+    }
+
+    // Multicall: thermal-collector observation tool, same treatment.
+    if prog == "thermal-collector" {
+        return thermalcore_bin::collector::run();
     }
 
     // Native `preload` subcommand (does not require root or daemon running).
