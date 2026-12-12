@@ -215,8 +215,10 @@ pub fn setrefreshrates(rate: &str) {
 /// excluding this process. Matched on argv exactly, unlike `pkill -f`
 /// patterns, so a short-lived CLI invocation of this same binary can
 /// restart the daemon without matching (and killing) itself.
-/// Pids (excluding this process) whose cmdline contains `token` —
-/// the native stand-in for `pkill -9 -f <token>`.
+/// Pids (excluding this process) with an argv entry whose basename is
+/// `token` — the native stand-in for `pkill -9 -f <token>`, minus the
+/// false positive of `pkill -f` matching a shell whose command line
+/// merely mentions the name.
 fn pids_containing(token: &str) -> Vec<i32> {
     let me = std::process::id() as i32;
     let mut out = Vec::new();
@@ -231,11 +233,11 @@ fn pids_containing(token: &str) -> Vec<i32> {
         let Ok(cmd) = std::fs::read(entry.path().join("cmdline")) else {
             continue;
         };
-        if cmd.is_empty() {
-            continue;
-        }
-        let text = String::from_utf8_lossy(&cmd).replace('\0', " ");
-        if text.contains(token) {
+        let hit = cmd.split(|b| *b == 0).any(|part| {
+            let base = part.rsplit(|b| *b == b'/').next().unwrap_or(part);
+            base == token.as_bytes()
+        });
+        if hit {
             out.push(pid);
         }
     }
