@@ -1604,6 +1604,7 @@ fn run_binder(_forced: Option<Method>, _frametime: &FrameTime) -> bool {
 
 /// One `binder_record` from `assets/fps_binder.bpf.c`:
 /// `ktime_ns:u64, sender_tgid:u32, to_proc:u32, code:u32`.
+#[cfg(any(target_pointer_width = "64", test))]
 fn parse_binder_record(raw: &[u8]) -> Option<(u64, u32, u32, u32, u32)> {
     if raw.len() < 24 {
         return None;
