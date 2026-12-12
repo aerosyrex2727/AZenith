@@ -1496,6 +1496,8 @@ fn run_binder(forced: Option<Method>, frametime: &FrameTime) -> bool {
     let mut frames_since_attach = false;
     let mut healthy = false;
     let mut tracked = StreamTracker::new();
+    // Diagnostic: per-sender frame-event counts for the current window.
+    let mut sender_counts: HashMap<i32, u64> = HashMap::new();
     let mut window = Instant::now();
     let mut last_focus = Instant::now();
     let mut last_scan = Instant::now();
@@ -1533,6 +1535,7 @@ fn run_binder(forced: Option<Method>, frametime: &FrameTime) -> bool {
                     targets = pids;
                     sf_pid = now_sf;
                     tracked.reset();
+                    sender_counts.clear();
                     window = Instant::now();
                     frames_since_attach = false;
                     attached_at = if targets.is_empty() || sf_pid.is_none() {
@@ -1555,6 +1558,7 @@ fn run_binder(forced: Option<Method>, frametime: &FrameTime) -> bool {
         probe.drain(|ktime, sender, _to_proc, _code, _flags| {
             if targets.contains(&(sender as i32)) {
                 seen = true;
+                *sender_counts.entry(sender as i32).or_insert(0) += 1;
                 if let Some(us) = tracked.on_event(ktime, u64::from(sender)) {
                     frametime.add_interval_us(us);
                 }
@@ -1577,6 +1581,14 @@ fn run_binder(forced: Option<Method>, frametime: &FrameTime) -> bool {
                 let _ = publish(fps);
                 frametime.publish_source("binder");
             }
+            if sender_counts.len() > 1 {
+                let mut top: Vec<(i32, u64)> = sender_counts.iter().map(|(&k, &v)| (k, v)).collect();
+                top.sort_by_key(|&(_, n)| std::cmp::Reverse(n));
+                let parts: Vec<String> =
+                    top.iter().take(4).map(|&(pid, n)| format!("{pid}={n}")).collect();
+                info!("binder senders: {}", parts.join(" "));
+            }
+            sender_counts.clear();
             window = Instant::now();
         }
 
