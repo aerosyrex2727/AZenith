@@ -18,7 +18,6 @@ use crate::core::MY_PATH;
 use crate::log_error;
 
 use std::os::raw::{c_char, c_int};
-use std::os::unix::fs::PermissionsExt;
 use std::process::{Command, Stdio};
 
 // ---------------------------------------------------------------------------
@@ -67,7 +66,7 @@ pub fn systemv(command: &str) -> c_int {
 }
 
 // ---------------------------------------------------------------------------
-// CmdResult + systemv_capture_both — fork + execle capturing stdout & stderr
+// CmdResult — captured output of a direct tool run
 // ---------------------------------------------------------------------------
 pub const CAPTURE_BOTH_MAX_BYTES: usize = 1024;
 
@@ -75,86 +74,6 @@ pub const CAPTURE_BOTH_MAX_BYTES: usize = 1024;
 pub struct CmdResult {
     pub exit_code: c_int,
     pub output: String,
-}
-
-pub fn systemv_capture_both(command: &str) -> CmdResult {
-    let (pipe_r, pipe_w) = match create_pipe() {
-        Some(p) => p,
-        None => {
-            log_error!("shell", "systemv_capture_both pipe failed errno={}", std::io::Error::last_os_error());
-            return CmdResult { exit_code: -1, output: String::new() };
-        }
-    };
-
-    let c_command = match std::ffi::CString::new(command) {
-        Ok(c) => c,
-        Err(_) => {
-            unsafe { libc::close(pipe_r); libc::close(pipe_w); }
-            return CmdResult { exit_code: -1, output: String::new() };
-        }
-    };
-
-    let pid = unsafe { libc::fork() };
-    if pid == -1 {
-        log_error!("shell", "systemv_capture_both fork failed errno={}", std::io::Error::last_os_error());
-        unsafe { libc::close(pipe_r); libc::close(pipe_w); }
-        return CmdResult { exit_code: -1, output: String::new() };
-    }
-
-    if pid == 0 {
-        unsafe {
-            libc::dup2(pipe_w, 1);
-            libc::dup2(pipe_w, 2);
-            libc::close(pipe_r);
-            libc::close(pipe_w);
-
-            let env = std::ffi::CString::new(format!("PATH={MY_PATH}")).unwrap();
-            let envp = [env.as_ptr(), std::ptr::null()];
-            libc::execle(
-                b"/system/bin/sh\0".as_ptr() as *const c_char,
-                b"sh\0".as_ptr() as *const c_char,
-                b"-c\0".as_ptr() as *const c_char,
-                c_command.as_ptr(),
-                std::ptr::null::<c_char>(),
-                envp.as_ptr(),
-            );
-            libc::_exit(127);
-        }
-    }
-
-    unsafe { libc::close(pipe_w); }
-
-    let mut output = Vec::with_capacity(CAPTURE_BOTH_MAX_BYTES);
-    let mut buf = [0u8; 512];
-    loop {
-        match unsafe { libc::read(pipe_r, buf.as_mut_ptr() as *mut _, buf.len()) } {
-            -1 => break,
-            0 => break,
-            n => {
-                let n = n as usize;
-                if output.len() < CAPTURE_BOTH_MAX_BYTES {
-                    let take = n.min(CAPTURE_BOTH_MAX_BYTES - output.len());
-                    output.extend_from_slice(&buf[..take]);
-                }
-            }
-        }
-    }
-    unsafe { libc::close(pipe_r); }
-
-    let mut status: c_int = 0;
-    let exit_code = if unsafe { libc::waitpid(pid, &mut status, 0) } == -1 {
-        -1
-    } else if libc::WIFEXITED(status) {
-        libc::WEXITSTATUS(status)
-    } else {
-        -1
-    };
-
-    let text = String::from_utf8_lossy(&output)
-        .trim_end_matches(&['\n', '\r'][..])
-        .to_string();
-
-    CmdResult { exit_code, output: text }
 }
 
 // ---------------------------------------------------------------------------
@@ -185,7 +104,7 @@ pub fn run_tool(program: &str, args: &[&str]) -> bool {
         .unwrap_or(false)
 }
 
-/// Direct-exec counterpart of `systemv_capture_both`: merges stdout and
+/// Direct tool run capturing both streams: merges stdout and
 /// stderr, reports the exit code, but with no 1 KiB truncation — output
 /// is bounded at 64 KiB only as a sanity cap.
 pub fn capture_tool_both(program: &str, args: &[&str]) -> CmdResult {
@@ -216,7 +135,7 @@ pub fn capture_tool_both(program: &str, args: &[&str]) -> CmdResult {
 }
 
 /// Run `program args…` directly, capturing stdout (lossy UTF-8, trailing
-/// newlines trimmed like `execute_command`). `None` on spawn failure or
+/// newlines trimmed). `None` on spawn failure or
 /// non-zero exit; stderr is discarded.
 pub fn capture_tool(program: &str, args: &[&str]) -> Option<String> {
     let output = Command::new(tool_path(program))
@@ -242,98 +161,6 @@ pub fn am_broadcast(action: &str, component: &str, extras: &[&str]) -> bool {
     let mut args: Vec<&str> = vec!["broadcast", "-a", action, "-n", component];
     args.extend_from_slice(extras);
     run_tool("am", &args)
-}
-
-// ---------------------------------------------------------------------------
-// execute_command — capture shell command output
-// ---------------------------------------------------------------------------
-pub fn execute_command(command: &str) -> Option<String> {
-    systemv_capture(command)
-}
-
-// ---------------------------------------------------------------------------
-// chmodg — apply chmod to glob-matched paths
-// ---------------------------------------------------------------------------
-pub fn chmodg(pattern: &str, mode: u32) {
-    for entry in glob::glob(pattern).into_iter().flatten() {
-        if let Ok(path) = entry {
-            let _ = std::fs::set_permissions(&path, std::fs::Permissions::from_mode(mode));
-        }
-    }
-}
-
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-fn systemv_capture(command: &str) -> Option<String> {
-    let (pipe_r, pipe_w) = match create_pipe() {
-        Some(p) => p,
-        None => return None,
-    };
-
-    let pid = unsafe { libc::fork() };
-    if pid == -1 {
-        log_error!("shell", "execute_command fork failed errno={}", std::io::Error::last_os_error());
-        unsafe { libc::close(pipe_r); libc::close(pipe_w); }
-        return None;
-    }
-
-    if pid == 0 {
-        unsafe {
-            libc::dup2(pipe_w, 1);
-            libc::close(pipe_r);
-            libc::close(pipe_w);
-
-            let env = std::ffi::CString::new(format!("PATH={MY_PATH}")).unwrap();
-            let envp = [env.as_ptr(), std::ptr::null()];
-            let c_command = match std::ffi::CString::new(command) {
-                Ok(command) => command,
-                Err(_) => std::process::exit(127),
-            };
-            libc::execle(
-                b"/system/bin/sh\0".as_ptr() as *const c_char,
-                b"sh\0".as_ptr() as *const c_char,
-                b"-c\0".as_ptr() as *const c_char,
-                c_command.as_ptr(),
-                std::ptr::null::<c_char>(),
-                envp.as_ptr(),
-            );
-        }
-        unsafe { libc::_exit(127) };
-    }
-
-    unsafe { libc::close(pipe_w); }
-
-    let mut output = Vec::new();
-    let mut buf = [0u8; 4096];
-    loop {
-        match unsafe { libc::read(pipe_r, buf.as_mut_ptr() as *mut _, buf.len()) } {
-            -1 => break,
-            0 => break,
-            n => output.extend_from_slice(&buf[..n as usize]),
-        }
-    }
-    unsafe { libc::close(pipe_r); }
-
-    let mut status: c_int = 0;
-    unsafe { libc::waitpid(pid, &mut status, 0); }
-
-    if libc::WEXITSTATUS(status) != 0 {
-        crate::log_debug!("shell", "execute_command exit_status={} cmd_prefix={:.60}", libc::WEXITSTATUS(status), command);
-        return None;
-    }
-
-    match String::from_utf8(output) {
-        Ok(s) => {
-            let s = s.trim_end_matches('\n');
-            crate::log_debug!("shell", "execute_command ok out_len={} cmd_prefix={:.60}", s.len(), command);
-            Some(s.to_string())
-        }
-        Err(e) => {
-            crate::log_debug!("shell", "execute_command utf8 error={} cmd_prefix={:.60}", e, command);
-            None
-        }
-    }
 }
 
 fn create_pipe() -> Option<(i32, i32)> {

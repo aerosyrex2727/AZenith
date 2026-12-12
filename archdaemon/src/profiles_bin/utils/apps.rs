@@ -43,6 +43,10 @@ pub fn clear_background_apps() {
 
     let exclude = ["com.android.systemui", "com.android.settings", "android", "system"];
 
+    let am_svc = crate::rbinder::service("activity");
+    let fs_code = crate::codes::code(crate::codes::Q_AM_FORCESTOP);
+    let user_id = crate::util::current_user_id();
+
     for pkg in invisible_pkgs {
         if visible_pkgs.contains(&pkg) {
             continue;
@@ -51,9 +55,21 @@ pub fn clear_background_apps() {
         let is_excluded = exclude.iter().any(|&ex| pkg.contains(ex));
 
         if !is_excluded {
-            let _ = Command::new("am")
-                .args(["force-stop", &pkg])
-                .status();
+            let mut done = false;
+            if fs_code != 0 {
+                if let Some(svc) = &am_svc {
+                    done = crate::rbinder::transact("activity", svc, fs_code, |parcel| {
+                        let _ = parcel.write(pkg.as_str());
+                        let _ = parcel.write_i32(user_id);
+                    })
+                    .is_some();
+                }
+            }
+            if !done {
+                let _ = Command::new("am")
+                    .args(["force-stop", &pkg])
+                    .status();
+            }
 
             log_debug("apps", &format!("stopped app pkg={}", pkg));
         }

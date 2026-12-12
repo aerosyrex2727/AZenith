@@ -59,7 +59,6 @@ use crate::cli::{
     printversion, require_daemon_running, restart_service, shownotifications,
 };
 use crate::daemon::main_daemon;
-use crate::shell::systemv;
 
 use std::env;
 use std::os::raw::c_int;
@@ -359,7 +358,10 @@ fn real_main() -> c_int {
 }
 
 fn open_app_main_activity() {
-    systemv("/system/bin/am start -a android.intent.action.MAIN zx.azenith/.MainActivity");
+    crate::shell::run_tool(
+        "am",
+        &["start", "-a", "android.intent.action.MAIN", "zx.azenith/.MainActivity"],
+    );
 }
 
 fn main() {

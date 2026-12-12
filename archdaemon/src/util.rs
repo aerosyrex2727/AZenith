@@ -34,20 +34,6 @@ pub fn trim_newline(string: &mut String) {
     }
 }
 
-// ---------------------------------------------------------------------------
-// escape_shell_string
-// ---------------------------------------------------------------------------
-pub fn escape_shell_string(src: &str) -> String {
-    let mut dest = String::with_capacity(src.len() + 8);
-    for ch in src.chars() {
-        if ch == '\'' {
-            dest.push_str("'\\''");
-        } else {
-            dest.push(ch);
-        }
-    }
-    dest
-}
 
 // ---------------------------------------------------------------------------
 // timern
@@ -180,23 +166,54 @@ pub fn current_user_id() -> i32 {
 // ---------------------------------------------------------------------------
 pub fn restart_target_app(pkg: &str) {
     log_info!("daemon", "restarting app pkg={} reason=pending_changes", pkg);
-    let safe_pkg = escape_shell_string(pkg);
-    let cmd = format!(
-        "am force-stop '{safe_pkg}' && am start -n \"$(cmd package resolve-activity --brief '{safe_pkg}' | tail -n 1)\""
-    );
-    let res = crate::shell::systemv_capture_both(&cmd);
-    if res.exit_code != 0
-        || res.output.contains("Error")
-        || res.output.contains("Exception")
-        || res.output.contains("No activity")
-    {
-        log_error!(
-            "daemon",
-            "restart_target_app failed pkg={} rc={} out={}",
-            pkg,
-            res.exit_code,
-            res.output
-        );
+    let user_id = current_user_id();
+    // Force-stop via AMS binder, `am` spawn as fallback.
+    let mut stopped = false;
+    let fs_code = crate::codes::code(crate::codes::Q_AM_FORCESTOP);
+    if fs_code != 0 {
+        if let Some(svc) = crate::rbinder::service("activity") {
+            stopped = crate::rbinder::transact("activity", &svc, fs_code, |parcel| {
+                let _ = parcel.write(pkg);
+                let _ = parcel.write_i32(user_id);
+            })
+            .is_some();
+        }
+    }
+    if !stopped {
+        crate::shell::run_tool("am", &["force-stop", pkg]);
+    }
+    // Resolve the launch component directly, then start it — the old
+    // form nested this inside one `sh -c` command substitution.
+    let resolved =
+        crate::shell::capture_tool("cmd", &["package", "resolve-activity", "--brief", pkg])
+            .and_then(|out| {
+                out.lines()
+                    .filter_map(|l| {
+                        let l = l.trim();
+                        if l.is_empty() { None } else { Some(l.to_string()) }
+                    })
+                    .last()
+            });
+    match resolved {
+        Some(component) => {
+            let res = crate::shell::capture_tool_both("am", &["start", "-n", &component]);
+            if res.exit_code != 0
+                || res.output.contains("Error")
+                || res.output.contains("Exception")
+                || res.output.contains("No activity")
+            {
+                log_error!(
+                    "daemon",
+                    "restart_target_app failed pkg={} rc={} out={}",
+                    pkg,
+                    res.exit_code,
+                    res.output
+                );
+            }
+        }
+        None => {
+            log_error!("daemon", "restart_target_app failed pkg={} reason=no_activity", pkg);
+        }
     }
     std::thread::sleep(std::time::Duration::from_millis(700));
 }

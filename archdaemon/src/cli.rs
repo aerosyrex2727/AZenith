@@ -20,7 +20,6 @@ use crate::core::{
 use crate::io::check_running_state;
 use crate::log::{external_log, external_vlog};
 use crate::{log_fatal, log_info, log_warn};
-use crate::shell::systemv;
 use crate::sysprop::set;
 use crate::fileops;
 use crate::util::notify;
@@ -556,31 +555,129 @@ pub fn expose_telemetry_access() {
 // ---------------------------------------------------------------------------
 // grant_app_permissions
 // ---------------------------------------------------------------------------
+fn binder_grant_runtime(pkg: &str, perm: &str, user_id: i32) -> bool {
+    let code = crate::codes::code(crate::codes::Q_PM_GRANT);
+    if code != 0 {
+        if let Some(svc) = crate::rbinder::service("package") {
+            if crate::rbinder::transact("package", &svc, code, |parcel| {
+                let _ = parcel.write(pkg);
+                let _ = parcel.write(perm);
+                let _ = parcel.write_i32(user_id);
+            })
+            .is_some()
+            {
+                return true;
+            }
+        }
+    }
+    crate::shell::run_tool("pm", &["grant", pkg, perm])
+}
+
+fn binder_appops_set(pkg: &str, opstr: &str, uid: Option<i32>) -> bool {
+    // MODE_ALLOWED = 0. Op codes resolve from AppOpsManager static ints;
+    // the numeric pass-through ("10022") stays a literal.
+    let op_code: i32 = if opstr == "10022" {
+        10022
+    } else {
+        let query: &'static str = match opstr {
+            "query_all_packages" => "android.app.AppOpsManager::OP_QUERY_ALL_PACKAGES",
+            "GET_INSTALLED_APPS" => "android.app.AppOpsManager::OP_GET_INSTALLED_APPS",
+            other => crate::codes::OP_QUERIES
+                .iter()
+                .find(|(k, _)| *k == other)
+                .map(|(_, q)| *q)
+                .unwrap_or(""),
+        };
+        if query.is_empty() {
+            0
+        } else {
+            crate::codes::code(query) as i32
+        }
+    };
+    if op_code != 0 {
+        if let Some(uid) = uid {
+            let code = crate::codes::code(crate::codes::Q_APPOPS_SETMODE);
+            if code != 0 {
+                if let Some(svc) = crate::rbinder::service("appops") {
+                    if crate::rbinder::transact("appops", &svc, code, |parcel| {
+                        let _ = parcel.write_i32(op_code);
+                        let _ = parcel.write_i32(uid);
+                        let _ = parcel.write(pkg);
+                        let _ = parcel.write_i32(0);
+                    })
+                    .is_some()
+                    {
+                        return true;
+                    }
+                }
+            }
+        }
+    }
+    crate::shell::run_tool("appops", &["set", pkg, opstr, "allow"])
+}
+
+fn binder_add_whitelist(pkg: &str, user_id: i32) -> bool {
+    let code = crate::codes::code(crate::codes::Q_DEVICEIDLE_WL);
+    if code != 0 {
+        if let Some(svc) = crate::rbinder::service("deviceidle") {
+            if crate::rbinder::transact("deviceidle", &svc, code, |parcel| {
+                let pkgs = [pkg];
+                let _ = parcel.write_slice_size(Some(&pkgs));
+                for one in pkgs {
+                    let _ = parcel.write(one);
+                }
+                let _ = parcel.write_i32(user_id);
+            })
+            .is_some()
+            {
+                return true;
+            }
+        }
+    }
+    let entry = format!("+{pkg}");
+    crate::shell::run_tool("dumpsys", &["deviceidle", "whitelist", &entry])
+}
+
 pub fn grant_app_permissions() {
-    systemv("pm grant zx.azenith android.permission.READ_EXTERNAL_STORAGE >/dev/null 2>&1");
-    systemv("pm grant zx.azenith android.permission.POST_NOTIFICATIONS >/dev/null 2>&1");
-    systemv("pm grant zx.azenith android.permission.READ_MEDIA_IMAGES >/dev/null 2>&1");
-    systemv("pm grant zx.azenith android.permission.WRITE_SECURE_SETTINGS >/dev/null 2>&1");
-    systemv("pm grant zx.azenith android.permission.PACKAGE_USAGE_STATS >/dev/null 2>&1");
-    systemv("pm grant zx.azenith android.permission.BATTERY_STATS >/dev/null 2>&1");
-    systemv("pm grant zx.azenith android.permission.DUMP >/dev/null 2>&1");
+    let pkg = "zx.azenith";
+    let user_id = crate::util::current_user_id();
+    let uid = std::fs::metadata("/data/data/zx.azenith").ok().map(|m| {
+        use std::os::unix::fs::MetadataExt;
+        m.uid() as i32
+    });
 
-    systemv("appops set zx.azenith SYSTEM_ALERT_WINDOW allow >/dev/null 2>&1");
-    systemv("appops set zx.azenith WRITE_SETTINGS allow >/dev/null 2>&1");
-    systemv("appops set zx.azenith GET_USAGE_STATS allow >/dev/null 2>&1");
-    systemv("appops set zx.azenith RUN_IN_BACKGROUND allow >/dev/null 2>&1");
-    systemv("appops set zx.azenith RUN_ANY_IN_BACKGROUND allow >/dev/null 2>&1");
-    systemv("appops set zx.azenith ACCESS_RESTRICTED_SETTINGS allow >/dev/null 2>&1");
+    const PERMS: [&str; 9] = [
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.POST_NOTIFICATIONS",
+        "android.permission.READ_MEDIA_IMAGES",
+        "android.permission.WRITE_SECURE_SETTINGS",
+        "android.permission.PACKAGE_USAGE_STATS",
+        "android.permission.BATTERY_STATS",
+        "android.permission.DUMP",
+        "android.permission.QUERY_ALL_PACKAGES",
+        "com.android.permission.GET_INSTALLED_APPS",
+    ];
+    for perm in PERMS {
+        binder_grant_runtime(pkg, perm, user_id);
+    }
+    const OPS: [&str; 11] = [
+        "SYSTEM_ALERT_WINDOW",
+        "WRITE_SETTINGS",
+        "GET_USAGE_STATS",
+        "RUN_IN_BACKGROUND",
+        "RUN_ANY_IN_BACKGROUND",
+        "ACCESS_RESTRICTED_SETTINGS",
+        "android:query_all_packages",
+        "query_all_packages",
+        "android:get_installed_apps",
+        "GET_INSTALLED_APPS",
+        "10022",
+    ];
+    for op in OPS {
+        binder_appops_set(pkg, op, uid);
+    }
 
-    systemv("pm grant zx.azenith android.permission.QUERY_ALL_PACKAGES >/dev/null 2>&1");
-    systemv("pm grant zx.azenith com.android.permission.GET_INSTALLED_APPS >/dev/null 2>&1");
-    systemv("appops set zx.azenith android:query_all_packages allow >/dev/null 2>&1");
-    systemv("appops set zx.azenith query_all_packages allow >/dev/null 2>&1");
-    systemv("appops set zx.azenith android:get_installed_apps allow >/dev/null 2>&1");
-    systemv("appops set zx.azenith GET_INSTALLED_APPS allow >/dev/null 2>&1");
-    systemv("appops set zx.azenith 10022 allow >/dev/null 2>&1");
-
-    systemv("dumpsys deviceidle whitelist +zx.azenith >/dev/null 2>&1");
+    binder_add_whitelist(pkg, user_id);
 
     log_info!("cli", "app permissions granted");
 }
