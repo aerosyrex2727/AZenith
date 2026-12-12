@@ -61,6 +61,71 @@ use crate::pkg::label_of;
 use crate::state::seed;
 use crate::status::init_status;
 
+// rsbinder's `copy_c_string` references `process_vm_readv` unconditionally
+// on Android, but bionic only exports it from API 23 and cargo-ndk links
+// against the API 21 stub by default: undefined symbol at link time.
+// Weak fallback issuing the raw syscall (kernel returns -errno on error,
+// which is all the caller checks), so the caller-sid copy works on every
+// API level; a strong libc definition wins where one is linked.
+#[cfg(all(target_os = "android", target_arch = "aarch64"))]
+core::arch::global_asm!(
+    ".weak process_vm_readv",
+    ".type process_vm_readv, @function",
+    "process_vm_readv:",
+    "mov x8, #270",
+    "svc #0",
+    "ret",
+    ".size process_vm_readv, .-process_vm_readv",
+);
+#[cfg(all(target_os = "android", target_arch = "arm"))]
+core::arch::global_asm!(
+    ".weak process_vm_readv",
+    ".type process_vm_readv, %function",
+    ".thumb_func",
+    "process_vm_readv:",
+    "movw r7, #376",
+    "svc 0",
+    "bx lr",
+    ".size process_vm_readv, .-process_vm_readv",
+);
+#[cfg(all(target_os = "android", target_arch = "x86_64"))]
+core::arch::global_asm!(
+    ".weak process_vm_readv",
+    ".type process_vm_readv, @function",
+    "process_vm_readv:",
+    "mov r10, rcx",
+    "mov rax, 310",
+    "syscall",
+    "ret",
+    ".size process_vm_readv, .-process_vm_readv",
+);
+#[cfg(all(target_os = "android", target_arch = "x86"))]
+core::arch::global_asm!(
+    ".weak process_vm_readv",
+    ".type process_vm_readv, @function",
+    "process_vm_readv:",
+    "mov eax, 377",
+    "mov ebx, [esp+4]",
+    "mov ecx, [esp+8]",
+    "mov edx, [esp+12]",
+    "mov esi, [esp+16]",
+    "mov edi, [esp+20]",
+    "mov ebp, [esp+24]",
+    "int 0x80",
+    "ret",
+    ".size process_vm_readv, .-process_vm_readv",
+);
+#[cfg(all(target_os = "android", target_arch = "riscv64"))]
+core::arch::global_asm!(
+    ".weak process_vm_readv",
+    ".type process_vm_readv, @function",
+    "process_vm_readv:",
+    "li a7, 270",
+    "ecall",
+    "ret",
+    ".size process_vm_readv, .-process_vm_readv",
+);
+
 /// Configuration directory of the module.
 pub(crate) const CFG_DIR: &str = "/data/adb/.config/AZenith";
 /// Focused app + system status.
