@@ -22,7 +22,6 @@ use crate::io::{check_running_state, is_java_lock_held};
 use crate::{log_error, log_fatal, log_info, log_warn};
 use crate::module::{check_module_version, is_kanged};
 use crate::profile::init_screenstate_fn;
-use crate::shell::systemv;
 use crate::sysprop::{get, set};
 use crate::fileops;
 use crate::util::notify;
@@ -236,10 +235,13 @@ pub fn migrate_props_to_json_once() {
     if !to_delete.is_empty() {
         log_info!("prop", "deleting legacy persist.sys.azenith* props count={}", to_delete.len());
         for name in to_delete {
-            let cmd = format!("resetprop -p --delete {}", name);
-            let status = systemv(&cmd);
-            if status != 0 {
-                log_error!("prop", "failed to delete legacy prop name={} status={}", name, status);
+            let ok = std::process::Command::new("resetprop")
+                .args(["-p", "--delete", &name])
+                .status()
+                .map(|s| s.success())
+                .unwrap_or(false);
+            if !ok {
+                log_error!("prop", "failed to delete legacy prop name={}", name);
             } else {
                 log_info!("prop", "deleted legacy prop name={}", name);
             }

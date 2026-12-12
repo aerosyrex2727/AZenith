@@ -190,8 +190,6 @@ unsafe extern "C" {
     pub fn readdir(dirp: *mut c_void) -> *mut c_void;
     pub fn closedir(dirp: *mut c_void) -> *mut c_void;
     pub fn strerror(errnum: c_int) -> *const c_char;
-    pub fn popen(command: *const c_char, mode: *const c_char) -> *mut c_void;
-    pub fn pclose(stream: *mut c_void) -> c_int;
     pub fn setenv(name: *const c_char, value: *const c_char, overwrite: c_int) -> c_int;
     pub fn unsetenv(name: *const c_char) -> c_int;
     pub fn getenv(name: *const c_char) -> *const c_char;

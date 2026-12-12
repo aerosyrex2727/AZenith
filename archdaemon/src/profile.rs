@@ -28,7 +28,6 @@ use crate::log_info;
 use crate::monitor::get_visible_package;
 use crate::preload::GamePreload;
 use crate::proc::uidof;
-use crate::shell::systemv;
 use crate::util::{notify, toast};
 
 use std::ffi::CString;
@@ -135,10 +134,11 @@ pub fn is_manual_mode(ctx: &DaemonContext) -> bool {
 /// overlay for the detected game, without applying a profile or posting a
 /// notification.
 pub fn show_sidepanel(app_label: &str) {
-    let safe_label = crate::util::escape_shell_string(app_label);
-    let _ = systemv(&format!(
-        "su -c \"am broadcast -a zx.azenith.ACTION_SHOW_SIDEPANEL -n zx.azenith/.receiver.ZenithReceiver --es sidepanel_pkg '{safe_label}' >/dev/null 2>&1\""
-    ));
+    let _ = crate::shell::am_broadcast(
+        "zx.azenith.ACTION_SHOW_SIDEPANEL",
+        "zx.azenith/.receiver.ZenithReceiver",
+        &["--es", "sidepanel_pkg", app_label],
+    );
     log_info!("sidepanel", "broadcast action=show app={}", app_label);
 }
 

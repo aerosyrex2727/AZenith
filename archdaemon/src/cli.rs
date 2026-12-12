@@ -101,7 +101,7 @@ pub fn handle_utility_call(cmd: &str, arg: &str) -> c_int {
         "--set-render" => utility::setrender(arg),
         "--prefs" => {
             crate::profiles_bin::prefs::prefsettings();
-            let _ = systemv("sync");
+            unsafe { libc::sync() };
         }
         _ => return 1,
     }
@@ -428,7 +428,11 @@ pub fn clearlogs() {
         }
     }
     log_info!("cli", "cleared all log files and rotated generations");
-    systemv("su -c \"am broadcast -a zx.azenith.ACTION_MANAGE -n zx.azenith/.receiver.ZenithReceiver --ez clearall true >/dev/null 2>&1\"");
+    crate::shell::am_broadcast(
+        "zx.azenith.ACTION_MANAGE",
+        "zx.azenith/.receiver.ZenithReceiver",
+        &["--ez", "clearall", "true"],
+    );
 }
 
 // ---------------------------------------------------------------------------
@@ -469,7 +473,11 @@ pub fn shownotifications() {
 // hidenotifications
 // ---------------------------------------------------------------------------
 pub fn hidenotifications() {
-    systemv("su -c \"am broadcast -a zx.azenith.ACTION_MANAGE -n zx.azenith/.receiver.ZenithReceiver --ez clearall true >/dev/null 2>&1\"");
+    crate::shell::am_broadcast(
+        "zx.azenith.ACTION_MANAGE",
+        "zx.azenith/.receiver.ZenithReceiver",
+        &["--ez", "clearall", "true"],
+    );
 }
 
 // ---------------------------------------------------------------------------

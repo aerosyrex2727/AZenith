@@ -19,6 +19,7 @@ use crate::log_error;
 
 use std::os::raw::{c_char, c_int};
 use std::os::unix::fs::PermissionsExt;
+use std::process::{Command, Stdio};
 
 // ---------------------------------------------------------------------------
 // systemv — fork + execle("/system/bin/sh", "sh", "-c", command, NULL, env)
@@ -157,80 +158,67 @@ pub fn systemv_capture_both(command: &str) -> CmdResult {
 }
 
 // ---------------------------------------------------------------------------
+// Direct tool execution (no shell): for tools whose arguments are built
+// in Rust, bypassing `sh -c` removes quoting/injection hazards entirely.
+// ---------------------------------------------------------------------------
+fn tool_path(program: &str) -> String {
+    if program.contains('/') {
+        return program.to_string();
+    }
+    let abs = format!("/system/bin/{program}");
+    if std::path::Path::new(&abs).exists() {
+        abs
+    } else {
+        program.to_string()
+    }
+}
+
+/// Run `program args…` directly, discarding output. True on exit 0.
+pub fn run_tool(program: &str, args: &[&str]) -> bool {
+    Command::new(tool_path(program))
+        .args(args)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status()
+        .map(|s| s.success())
+        .unwrap_or(false)
+}
+
+/// Run `program args…` directly, capturing stdout (lossy UTF-8, trailing
+/// newlines trimmed like `execute_command`). `None` on spawn failure or
+/// non-zero exit; stderr is discarded.
+pub fn capture_tool(program: &str, args: &[&str]) -> Option<String> {
+    let output = Command::new(tool_path(program))
+        .args(args)
+        .stdin(Stdio::null())
+        .stderr(Stdio::null())
+        .output()
+        .ok()?;
+    if !output.status.success() {
+        return None;
+    }
+    Some(
+        String::from_utf8_lossy(&output.stdout)
+            .trim_end_matches('\n')
+            .to_string(),
+    )
+}
+
+/// `am broadcast -a <action> -n <component> <extras…>` without a shell.
+/// Replaces the old `su -c "am broadcast …"` form: this process already
+/// runs as root, so the extra `su` layer only added quoting hazards.
+pub fn am_broadcast(action: &str, component: &str, extras: &[&str]) -> bool {
+    let mut args: Vec<&str> = vec!["broadcast", "-a", action, "-n", component];
+    args.extend_from_slice(extras);
+    run_tool("am", &args)
+}
+
+// ---------------------------------------------------------------------------
 // execute_command — capture shell command output
 // ---------------------------------------------------------------------------
 pub fn execute_command(command: &str) -> Option<String> {
     systemv_capture(command)
-}
-
-// ---------------------------------------------------------------------------
-// execute_direct — execute binary directly, capture stdout
-// ---------------------------------------------------------------------------
-pub fn execute_direct(path: &str, arg0: &str, args: &[&str]) -> Option<String> {
-    let mut argv: Vec<std::ffi::CString> = vec![
-        std::ffi::CString::new(arg0).unwrap(),
-    ];
-    for a in args {
-        argv.push(std::ffi::CString::new(*a).unwrap());
-    }
-    argv.push(std::ffi::CString::new("").unwrap());
-
-    let mut c_ptrs: Vec<*const c_char> = argv.iter().map(|a| a.as_ptr()).collect();
-    c_ptrs.push(std::ptr::null());
-
-    let (pipe_r, pipe_w) = match create_pipe() {
-        Some(p) => p,
-        None => return None,
-    };
-
-    let pid = unsafe { libc::fork() };
-    if pid == -1 {
-        log_error!("shell", "execute_direct fork failed errno={}", std::io::Error::last_os_error());
-        unsafe { libc::close(pipe_r); libc::close(pipe_w); }
-        return None;
-    }
-
-    if pid == 0 {
-        unsafe {
-            libc::dup2(pipe_w, 1);
-            libc::close(pipe_r);
-            libc::close(pipe_w);
-            let c_path = match std::ffi::CString::new(path) {
-                Ok(path) => path,
-                Err(_) => std::process::exit(127),
-            };
-            libc::execv(
-                c_path.as_ptr(),
-                c_ptrs.as_ptr() as *const *const c_char,
-            );
-        }
-        unsafe { libc::_exit(127) };
-    }
-
-    unsafe { libc::close(pipe_w); }
-
-    let mut output = Vec::new();
-    let mut buf = [0u8; 4096];
-    loop {
-        match unsafe { libc::read(pipe_r, buf.as_mut_ptr() as *mut _, buf.len()) } {
-            -1 => break,
-            0 => break,
-            n => output.extend_from_slice(&buf[..n as usize]),
-        }
-    }
-    unsafe { libc::close(pipe_r); }
-
-    let mut status: c_int = 0;
-    unsafe { libc::waitpid(pid, &mut status, 0); }
-
-    if libc::WEXITSTATUS(status) != 0 {
-        return None;
-    }
-
-    String::from_utf8(output).ok().map(|s| {
-        let s = s.trim_end_matches('\n');
-        s.to_string()
-    })
 }
 
 // ---------------------------------------------------------------------------

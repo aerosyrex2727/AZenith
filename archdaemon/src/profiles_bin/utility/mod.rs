@@ -15,34 +15,12 @@
 //! Utility commands merged from `binutils` (`sys.azenith-utilityconf`).
 
 use crate::profiles_bin::utils::logging::{log_debug, log_error, log_info, log_warn};
-use crate::profiles_bin::utils::{MY_PATH, cfg, chmod, getprop, resetprop, setprop, systemv};
+use crate::profiles_bin::utils::{cfg, chmod, getprop, resetprop, setprop, systemv};
 use glob::glob;
 use std::fs;
 use std::path::Path;
-use std::process::Command;
 use std::thread;
 use std::time::Duration;
-
-fn execute_command(command: &str) -> Option<String> {
-    match Command::new("/system/bin/sh")
-        .arg("-c")
-        .arg(command)
-        .env("PATH", MY_PATH)
-        .output()
-    {
-        Ok(output) if output.status.success() => {
-            Some(String::from_utf8_lossy(&output.stdout).trim().to_string())
-        }
-        Ok(output) => {
-            log_warn("shell", &format!("command failed command={} status={}", command, output.status));
-            None
-        }
-        Err(e) => {
-            log_error("shell", &format!("execute_command failed command={} err={}", command, e));
-            None
-        }
-    }
-}
 
 pub fn setsgov(gov: &str) {
     match glob("/sys/devices/system/cpu/cpu*/cpufreq/scaling_governor") {
@@ -166,17 +144,17 @@ pub fn fstrim() {
     if cfg().fstrim {
         log_debug("fstrim", "trying native framework");
 
-        let mut status = systemv("vdc fstrim dotrim");
+        let mut ok = crate::shell::run_tool("vdc", &["fstrim", "dotrim"]);
 
-        if status != 0 {
+        if !ok {
             log_debug("fstrim", "native failed, retrying via sm");
-            status = systemv("sm fstrim");
+            ok = crate::shell::run_tool("sm", &["fstrim"]);
         }
 
-        if status == 0 {
+        if ok {
             log_info("fstrim", "trimmed unused blocks");
         } else {
-            log_error("fstrim", &format!("all trim commands failed status={}", status));
+            log_error("fstrim", "all trim commands failed");
         }
     }
 }
@@ -200,12 +178,14 @@ pub fn disable_dnd() {
 pub fn setrefreshrates(rate: &str) {
     let target_fps = rate.parse::<i32>().unwrap_or(60);
 
-    let status = systemv(&format!(
-        "am broadcast -a zx.azenith.SET_FPS -n zx.azenith/.RefreshRateReceiver --ei fps {}",
-        target_fps
-    ));
+    let rate_arg = target_fps.to_string();
+    let ok = crate::shell::am_broadcast(
+        "zx.azenith.SET_FPS",
+        "zx.azenith/.RefreshRateReceiver",
+        &["--ei", "fps", &rate_arg],
+    );
 
-    if status == 0 {
+    if ok {
         log_info("refresh", &format!("applied fps={}", target_fps));
     } else {
         log_warn("refresh", "receiver did not report success");
@@ -216,6 +196,33 @@ pub fn setrefreshrates(rate: &str) {
 /// excluding this process. Matched on argv exactly, unlike `pkill -f`
 /// patterns, so a short-lived CLI invocation of this same binary can
 /// restart the daemon without matching (and killing) itself.
+/// Pids (excluding this process) whose cmdline contains `token` —
+/// the native stand-in for `pkill -9 -f <token>`.
+fn pids_containing(token: &str) -> Vec<i32> {
+    let me = std::process::id() as i32;
+    let mut out = Vec::new();
+    let Ok(entries) = std::fs::read_dir("/proc") else { return out };
+    for entry in entries.flatten() {
+        let Ok(pid) = entry.file_name().to_string_lossy().parse::<i32>() else {
+            continue;
+        };
+        if pid == me {
+            continue;
+        }
+        let Ok(cmd) = std::fs::read(entry.path().join("cmdline")) else {
+            continue;
+        };
+        if cmd.is_empty() {
+            continue;
+        }
+        let text = String::from_utf8_lossy(&cmd).replace('\0', " ");
+        if text.contains(token) {
+            out.push(pid);
+        }
+    }
+    out
+}
+
 fn daemon_pids() -> Vec<i32> {
     let me = std::process::id() as i32;
     let mut out = Vec::new();
@@ -243,14 +250,26 @@ fn daemon_pids() -> Vec<i32> {
 }
 
 pub fn restartservice() {
-    let _ = systemv("pkill -9 -f sys.azenith-rianixiathermalcore");
+    for pid in crate::thermalcore_bin::loop_pids() {
+        unsafe {
+            libc::kill(pid, libc::SIGKILL);
+        }
+    }
     for pid in daemon_pids() {
         unsafe {
             libc::kill(pid, libc::SIGKILL);
         }
     }
-    let _ = systemv("pkill -9 -f sys.azenith-appmonitoring");
-    let _ = systemv("pkill -9 -f sys.azenith-fpsclient");
+    for pid in pids_containing("sys.azenith-appmonitoring") {
+        unsafe {
+            libc::kill(pid, libc::SIGKILL);
+        }
+    }
+    for pid in pids_containing("sys.azenith-fpsclient") {
+        unsafe {
+            libc::kill(pid, libc::SIGKILL);
+        }
+    }
 
     setprop("sys.azenith.state", "stopped");
 

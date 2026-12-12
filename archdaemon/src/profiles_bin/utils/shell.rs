@@ -15,5 +15,4 @@
 //! Shell execution — the archdaemon implementation, re-exported so
 //! profiles_bin callers keep using `crate::profiles_bin::utils::systemv`.
 
-pub use crate::core::MY_PATH;
 pub use crate::shell::systemv;

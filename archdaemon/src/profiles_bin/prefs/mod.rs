@@ -394,30 +394,25 @@ fn get_stable_refresh_rate() -> u64 {
 }
 
 fn get_cpu_load() -> f64 {
-    let output = Command::new("top")
-        .args(["-n", "1", "-b"])
-        .output();
-
-    let stdout = match output {
-        Ok(o) => String::from_utf8_lossy(&o.stdout).into_owned(),
-        Err(_) => return 0.0,
-    };
-
-    for line in stdout.lines() {
-        if line.contains("Cpu(s)") {
-            let fields: Vec<&str> = line.split_whitespace().collect();
-            let load = fields
-                .get(1)
-                .and_then(|f| f.parse::<f64>().ok())
-                .unwrap_or(0.0)
-                + fields
-                    .get(3)
-                    .and_then(|f| f.parse::<f64>().ok())
-                    .unwrap_or(0.0);
-            return load;
-        }
+    // Since-boot busy percentage from the aggregate `cpu` line of
+    // /proc/stat — the same quantity `top -n 1` reports on its first
+    // iteration, without forking `top`.
+    let Ok(content) = std::fs::read_to_string("/proc/stat") else { return 0.0 };
+    let Some(line) = content.lines().find(|l| l.starts_with("cpu ")) else { return 0.0 };
+    let v: Vec<u64> = line
+        .split_whitespace()
+        .skip(1)
+        .filter_map(|s| s.parse().ok())
+        .collect();
+    if v.len() < 5 {
+        return 0.0;
     }
-    0.0
+    let total: u64 = v.iter().sum();
+    if total == 0 {
+        return 0.0;
+    }
+    let idle = v[3] + v.get(4).copied().unwrap_or(0); // idle + iowait
+    (total - idle) as f64 * 100.0 / total as f64
 }
 
 fn apply_surfaceflinger() {
@@ -583,19 +578,43 @@ fn thermal_prop_matches(key: &str) -> bool {
         || (key.contains("thermal") && key.contains("running"))
 }
 
+/// SIGKILL every process (except this one) whose cmdline contains any
+/// of `tokens` — the native stand-in for `pkill -9 -f <pattern>`.
+fn kill_cmdline_matching(tokens: &[&str]) {
+    let me = std::process::id() as i32;
+    let Ok(entries) = std::fs::read_dir("/proc") else { return };
+    for entry in entries.flatten() {
+        let Ok(pid) = entry.file_name().to_string_lossy().parse::<i32>() else {
+            continue;
+        };
+        if pid == me {
+            continue;
+        }
+        let Ok(cmd) = std::fs::read(entry.path().join("cmdline")) else {
+            continue;
+        };
+        if cmd.is_empty() {
+            continue;
+        }
+        let text = String::from_utf8_lossy(&cmd).replace('\0', " ");
+        if tokens.iter().any(|tok| text.contains(tok)) {
+            unsafe {
+                libc::kill(pid, libc::SIGKILL);
+            }
+        }
+    }
+}
+
 fn apply_disable_thermal() {
     log_info("Disabling Thermal Engine");
 
-    let _ = Command::new("pkill")
-        .args(["-9", "-f", "thermald|thermal-engine|mtk_thermal|mi_thermald"])
-        .status();
+    kill_cmdline_matching(&["thermald", "thermal-engine", "mtk_thermal", "mi_thermald"]);
 
-    let _ = Command::new("stop")
-        .arg("vendor.thermal-hal-2-0.mtk")
-        .status();
+    // `ctl.stop` property: init stops the service, no `stop` binary needed.
+    crate::sysprop::set("ctl.stop", "vendor.thermal-hal-2-0.mtk");
 
     for svc in find_thermal_init_services() {
-        let _ = Command::new("stop").arg(&svc).status();
+        crate::sysprop::set("ctl.stop", &svc);
     }
 
     // Prohibit Xiaomi mi_thermald from capping CPU frequencies via thermal_message
@@ -617,14 +636,9 @@ fn apply_disable_thermal() {
         }
     }
 
-    if let Ok(output) = Command::new("getprop").output() {
-        let stdout = String::from_utf8_lossy(&output.stdout);
-        for line in stdout.lines() {
-            if let Some(key) = bracket_key(line) {
-                if thermal_prop_matches(&key) {
-                    resetprop(&key, "suspended");
-                }
-            }
+    for key in crate::sysprop::all_names() {
+        if thermal_prop_matches(&key) {
+            resetprop(&key, "suspended");
         }
     }
 
@@ -761,11 +775,11 @@ fn apply_logd(kill_logd: bool) {
     if kill_logd {
         log_info("Applying Kill Logd");
         for logger in &LIST_LOGGER {
-            let _ = Command::new("stop").arg(logger).status();
+            crate::sysprop::set("ctl.stop", logger);
         }
     } else {
         for logger in &LIST_LOGGER {
-            let _ = Command::new("start").arg(logger).status();
+            crate::sysprop::set("ctl.start", logger);
         }
     }
 }

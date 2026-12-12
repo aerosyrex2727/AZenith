@@ -23,7 +23,7 @@ pub fn initialize() {
     for param in &["panic", "panic_on_warn", "panic_on_oops", "softlockup_panic"] {
         write_lock("0", &format!("/proc/sys/kernel/{}", param));
     }
-    let _ = Command::new("sync").status();
+    unsafe { libc::sync() };
     
     // Display / SurfaceFlinger config
     let scheme = &cfg().scheme_config;
@@ -128,7 +128,7 @@ pub fn initialize() {
     crate::profiles_bin::prefs::prefsettings();
     
     // Final Sync & Logs
-    let _ = Command::new("sync").status();
+    unsafe { libc::sync() };
     log_debug("profiles", "init phase complete");
     log_info("profiles", "initializing complete");
 }

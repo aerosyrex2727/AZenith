@@ -18,7 +18,6 @@ use crate::sysprop::{get_or_default, set};
 use crate::core::MODULE_PROP;
 use std::io::BufRead;
 use crate::{log_error, log_fatal, log_info, log_warn};
-use crate::shell::systemv;
 
 use std::ffi::CString;
 use std::os::raw::c_int;
@@ -130,24 +129,21 @@ pub fn notify(title: &str, fmt: &str, chrono: bool, timeout_ms: i32, args: Optio
         fmt.to_string()
     };
 
-    let safe_title = escape_shell_string(title);
-    let safe_message = escape_shell_string(&message);
-
     let action = "zx.azenith.ACTION_MANAGE";
     let component = "zx.azenith/zx.azenith.receiver.ZenithReceiver";
     let chrono_str = if chrono { "true" } else { "false" };
-
-    let status = if timeout_ms > 0 {
-        systemv(&format!(
-            "su -c \"am broadcast -a {action} -n {component} --es notifytitle '{safe_title}' --es notifytext '{safe_message}' --ez chrono_bool {chrono_str} --es timeout '{timeout_ms}' >/dev/null 2>&1\""
-        ))
-    } else {
-        systemv(&format!(
-            "su -c \"am broadcast -a {action} -n {component} --es notifytitle '{safe_title}' --es notifytext '{safe_message}' --ez chrono_bool {chrono_str} >/dev/null 2>&1\""
-        ))
-    };
-    if status != 0 {
-        log_warn!("notify", "broadcast failed exit={status}");
+    let timeout_arg;
+    let mut extras: Vec<&str> = vec![
+        "--es", "notifytitle", title,
+        "--es", "notifytext", &message,
+        "--ez", "chrono_bool", chrono_str,
+    ];
+    if timeout_ms > 0 {
+        timeout_arg = timeout_ms.to_string();
+        extras.extend_from_slice(&["--es", "timeout", &timeout_arg]);
+    }
+    if !crate::shell::am_broadcast(action, component, &extras) {
+        log_warn!("notify", "broadcast failed");
     }
 }
 
@@ -156,11 +152,12 @@ pub fn notify(title: &str, fmt: &str, chrono: bool, timeout_ms: i32, args: Optio
 // ---------------------------------------------------------------------------
 pub fn toast(message: &str) {
     if archconfig::load().show_toast {
-        let safe_message = escape_shell_string(message);
-        let exit = systemv(&format!(
-            "su -c \"am broadcast -a zx.azenith.ACTION_MANAGE -n zx.azenith/.receiver.ZenithReceiver --es toasttext '{safe_message}' >/dev/null 2>&1\""
-        ));
-        if exit != 0 {
+        let ok = crate::shell::am_broadcast(
+            "zx.azenith.ACTION_MANAGE",
+            "zx.azenith/.receiver.ZenithReceiver",
+            &["--es", "toasttext", message],
+        );
+        if !ok {
             log_warn!("notify", "toast broadcast failed message={message}");
         }
     }

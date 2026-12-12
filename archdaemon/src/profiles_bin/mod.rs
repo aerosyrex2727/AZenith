@@ -38,7 +38,7 @@ pub(crate) fn run(args: Vec<String>) -> i32 {
             // Merged from binpreferenced. Same caller verification applies.
             "apply" | "prefs" | "preferenced" => {
                 prefs::prefsettings();
-                let _ = Command::new("sync").status();
+                unsafe { libc::sync() };
             }
             // Merged from binutils.
             "setsgov" => if args.len() > 2 { utility::setsgov(&args[2]) },

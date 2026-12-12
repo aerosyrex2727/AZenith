@@ -16,9 +16,12 @@
 //!
 //! Mirrors bionic `<sys/system_properties.h>` usage from the C codebase.
 
-use crate::android_ffi::{__system_property_get, __system_property_set, PROP_VALUE_MAX};
+use crate::android_ffi::{
+    __system_property_foreach, __system_property_get, __system_property_set,
+    system_property_read_callback, PROP_VALUE_MAX,
+};
 use std::ffi::CString;
-use std::os::raw::{c_char, c_uchar};
+use std::os::raw::{c_char, c_uchar, c_void};
 
 // ---------------------------------------------------------------------------
 // Internal: read a property into a byte buffer
@@ -81,6 +84,42 @@ pub fn set_many(props: &[(&str, &str)]) -> bool {
         }
     }
     ok
+}
+
+extern "C" fn all_names_read_cb(
+    cookie: *mut c_void,
+    name: *const c_char,
+    _value: *const c_char,
+    _serial: u32,
+) {
+    if cookie.is_null() || name.is_null() {
+        return;
+    }
+    let names: &mut Vec<String> = unsafe { &mut *(cookie as *mut Vec<String>) };
+    let c_name = unsafe { std::ffi::CStr::from_ptr(name) };
+    names.push(c_name.to_string_lossy().into_owned());
+}
+
+extern "C" fn all_names_foreach_cb(pi: *const c_void, cookie: *mut c_void) {
+    if pi.is_null() || cookie.is_null() {
+        return;
+    }
+    unsafe {
+        system_property_read_callback(pi, all_names_read_cb as *mut c_void, cookie);
+    }
+}
+
+/// Names of every property currently set, via `__system_property_foreach`
+/// (the native replacement for spawning `getprop` and parsing `[k]: [v]`).
+pub fn all_names() -> Vec<String> {
+    let mut names: Vec<String> = Vec::new();
+    unsafe {
+        __system_property_foreach(
+            all_names_foreach_cb as *mut c_void,
+            &mut names as *mut Vec<String> as *mut c_void,
+        );
+    }
+    names
 }
 
 /// Read a property into a fixed-size byte buffer (mirrors C `extract_string_value`-style usage).
