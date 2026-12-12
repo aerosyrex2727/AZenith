@@ -64,6 +64,7 @@ for p in $(/system/bin/toybox pidof sys.azenith-fpsclient); do
 done
 
 # Make sure we removed the old .lock file
+rm -f "$MODULE_CONFIG/binder_companion.lock"
 rm -f "$MODULE_CONFIG/java.lock"
 rm -f "$MODULE_CONFIG/API/.lock"
 
