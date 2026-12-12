@@ -24,7 +24,7 @@
 //   <cfg>/sysmon.log      log, crash information, bounded in size (rotated)
 //
 // Module layout:
-//   ndk       libbinder_ndk via dlopen
+//   rbinder   rsbinder transport wrapper (all binder IPC goes through it)
 //   dex       native VDEX/DEX reader for framework static-int constants
 //   codes     transaction code cache + native VDEX/DEX resolver
 //   fps       frame rate for the focused task -> current_fps: eBPF uprobe on libgui frames,
@@ -42,7 +42,6 @@ mod fps;
 mod label;
 mod lock;
 mod log;
-mod ndk;
 mod observer;
 mod pkg;
 mod procs;
@@ -54,12 +53,10 @@ mod inotify;
 
 use std::fs;
 
-use std::ptr::null_mut;
 use std::thread;
 
 use crate::codes::{Codes, codes, load_codes, set_codes};
-use crate::log::{debug, error, info, level_name, log_init, warn};
-use crate::ndk::{n, service};
+use crate::log::{error, info, level_name, log_init, warn};
 use crate::pkg::label_of;
 use crate::state::seed;
 use crate::status::init_status;
@@ -187,13 +184,8 @@ fn main() {
     };
     set_codes(c);
 
-    let n = n();
-    let am = service(c"activity", c"android.app.IActivityManager");
-    if am.is_null() {
-        error!("activity service unavailable; continuing degraded");
-    }
-    // IPackageManager is looked up lazily through the rsbinder wrapper
-    // (pkg.rs); a missing service only disables package-name resolution.
+    // All framework services are looked up lazily through the rsbinder
+    // wrapper; a missing one only disables the features that need it.
 
     match rbinder::service("activity") {
         Some(am_binder) => observer::link_am_death(&am_binder),
@@ -243,12 +235,12 @@ fn main() {
         std::process::exit(0);
     });
 
-    unsafe { (n.ABinderProcess_startThreadPool)(); }
+    // The rsbinder thread pool was started by rbinder::init() above.
     init_status(); // display callback + screen/saver/zen/battery
     seed();        // process table + initial app_status/background_apps
     focused::start(); // correct a foreground callback missed by AMS
     info!("ready, waiting for callbacks from AMS");
-    unsafe { (n.ABinderProcess_joinThreadPool)(); }
+    let _ = rsbinder::ProcessState::join_thread_pool();
 }
 
 /// API/current_modes mirrors `auto_mode` from `config.json` for the manager
