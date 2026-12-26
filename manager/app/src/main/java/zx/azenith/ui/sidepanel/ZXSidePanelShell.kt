@@ -67,6 +67,8 @@ import android.view.WindowManager
 import android.widget.FrameLayout
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.animateColor
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
@@ -1361,53 +1363,174 @@ private fun MainSidepanelContent(
                     .background(panelBg)
             )
 
-            // Scrollable Widgets Feed / Subscreens (full-width so top & bottom fades span edge-to-edge)
-            AnimatedContent(
-                targetState = state.activeSubscreen,
-                transitionSpec = {
-                    if (targetState != null) {
-                        (slideInHorizontally(
-                            initialOffsetX = { 48 },
-                            animationSpec = spring(dampingRatio = 0.75f, stiffness = Spring.StiffnessMediumLow)
-                        ) + fadeIn(tween(200))) togetherWith fadeOut(tween(150))
-                    } else {
-                        fadeIn(tween(200)) togetherWith fadeOut(tween(150))
+            // Keep HorizontalPager mounted behind subscreens so scroll positions,
+            // pagerState, and Home's video banner stay warm across subscreen trips.
+            val destinationOrder = remember { listOf("dashboard", "quickSettings", "settings") }
+            val quickSettingsListState = rememberLazyListState()
+            val pagerState = rememberPagerState(
+                initialPage = destinationOrder.indexOf(state.activeDestination).coerceAtLeast(0)
+            ) { destinationOrder.size }
+            var pagerLockedBySlider by remember { mutableStateOf(false) }
+            var programmaticTargetPage by remember { mutableStateOf<Int?>(null) }
+            val pagerJumpAlpha = remember { Animatable(1f) }
+            val subscreenOpen = state.activeSubscreen != null
+            val pagerParallax by animateFloatAsState(
+                targetValue = if (subscreenOpen) 1f else 0f,
+                animationSpec = spring(dampingRatio = 0.9f, stiffness = 420f),
+                label = "SidePanelPagerParallax"
+            )
+
+            LaunchedEffect(state.activeDestination) {
+                val targetPage = destinationOrder.indexOf(state.activeDestination).coerceAtLeast(0)
+                if (pagerState.currentPage != targetPage) {
+                    programmaticTargetPage = targetPage
+                    try {
+                        if (abs(targetPage - pagerState.currentPage) > 1) {
+                            pagerJumpAlpha.animateTo(0.35f, tween(65))
+                            pagerState.scrollToPage(targetPage)
+                            pagerJumpAlpha.animateTo(1f, tween(140))
+                        } else {
+                            pagerJumpAlpha.snapTo(1f)
+                            pagerState.animateScrollToPage(targetPage)
+                        }
+                    } finally {
+                        if (programmaticTargetPage == targetPage) {
+                            programmaticTargetPage = null
+                        }
+                        if (pagerJumpAlpha.value < 1f) {
+                            pagerJumpAlpha.snapTo(1f)
+                        }
                     }
-                },
+                }
+            }
+
+            LaunchedEffect(pagerState) {
+                snapshotFlow { pagerState.settledPage to pagerState.isScrollInProgress }
+                    .collect { (settled, scrolling) ->
+                        if (!scrolling && programmaticTargetPage == null) {
+                            val targetDest = destinationOrder.getOrElse(settled) { "dashboard" }
+                            if (state.activeDestination != targetDest) {
+                                state.activeDestination = targetDest
+                            }
+                        }
+                    }
+            }
+
+            Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .onGloballyPositioned { coords ->
                         onFeedBoundsChanged(coords.boundsInRoot())
-                    },
-                label = "MainFeedSubscreenTransition"
-            ) { currentSubscreen ->
-                if (currentSubscreen != null) {
-                    val subscreenTitle = when (currentSubscreen) {
-                        "quickTools" -> "Tools"
-                        "antiInterference" -> "Do not disturb"
-                        "networkPing" -> "Network"
-                        "thermalBattery" -> "Thermal & battery"
-                        "liveMonitor" -> "Live Monitor"
-                        "screenRecord" -> "Screen Record"
-                        "crosshair" -> "Crosshair settings"
-                        "display" -> "Color Scheme"
-                        "touchRecord" -> "Touch Macro"
-                        "touchMacroEdit" -> state.touchRecords.firstOrNull { it.id == state.editingTouchRecordId }?.name ?: "Edit Macro"
-                        "panelCustomization" -> "Panel Customization"
-                        "appsManager" -> if (state.appsPickMode) "Edit Sidepanel Apps" else "More Apps"
-                        else -> "Settings"
                     }
-                    val scrollState = rememberScrollState()
-                    val subscreenHazeState = rememberHazeState()
-                    val useBlur = state.blurSupported && state.panelBlur > 0
-                    val topOverlap by remember(scrollState) {
-                        derivedStateOf { (scrollState.value / 72f).coerceIn(0f, 1f) }
+            ) {
+                CompositionLocalProvider(
+                    LocalSidePanelPagerLock provides { locked -> pagerLockedBySlider = locked }
+                ) {
+                    HorizontalPager(
+                        state = pagerState,
+                        userScrollEnabled = !pagerLockedBySlider && !subscreenOpen,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .graphicsLayer {
+                                translationX = -pagerParallax * (size.width * 0.06f)
+                                alpha = (1f - pagerParallax * 0.55f) * pagerJumpAlpha.value
+                            },
+                        beyondViewportPageCount = 2
+                    ) { page ->
+                        when (page) {
+                            0 -> {
+                                SidePanelNormalFeedList(
+                                    blocks = dashboardBlocks,
+                                    state = state,
+                                    listState = feedListState,
+                                    emptyTitle = "No widgets on home screen",
+                                    emptySubtitle = "Drag or add widgets from the widget library"
+                                )
+                            }
+                            1 -> {
+                                SidePanelQuickSettingsGrid(
+                                    state = state,
+                                    listState = quickSettingsListState
+                                )
+                            }
+                            2 -> {
+                                PanelCustomizationContent(
+                                    state = state,
+                                    blurSupported = state.blurSupported,
+                                    onConfigureWidgets = { state.toggleEditMode(true) }
+                                )
+                            }
+                        }
                     }
-                    val showBottomFade by remember(scrollState) {
-                        derivedStateOf { scrollState.maxValue > 0 && scrollState.value < scrollState.maxValue }
-                    }
+                }
 
-                    Box(modifier = Modifier.fillMaxSize()) {
+                // Subscreen overlay with symmetric M3 Shared Axis X slide + fade
+                AnimatedContent(
+                    targetState = state.activeSubscreen,
+                    transitionSpec = {
+                        when {
+                            targetState != null && initialState == null -> {
+                                (slideInHorizontally(
+                                    initialOffsetX = { (it * 0.18f).roundToInt() },
+                                    animationSpec = spring(dampingRatio = 0.88f, stiffness = 420f)
+                                ) + fadeIn(tween(180))) togetherWith ExitTransition.None
+                            }
+                            targetState == null && initialState != null -> {
+                                EnterTransition.None togetherWith (slideOutHorizontally(
+                                    targetOffsetX = { (it * 0.18f).roundToInt() },
+                                    animationSpec = spring(dampingRatio = 0.92f, stiffness = 460f)
+                                ) + fadeOut(tween(140)))
+                            }
+                            else -> {
+                                val isBack = targetState == "touchRecord" && initialState == "touchMacroEdit"
+                                (slideInHorizontally(
+                                    initialOffsetX = { if (isBack) -(it * 0.18f).roundToInt() else (it * 0.18f).roundToInt() },
+                                    animationSpec = spring(dampingRatio = 0.88f, stiffness = 420f)
+                                ) + fadeIn(tween(180))) togetherWith (slideOutHorizontally(
+                                    targetOffsetX = { if (isBack) (it * 0.18f).roundToInt() else -(it * 0.18f).roundToInt() },
+                                    animationSpec = spring(dampingRatio = 0.92f, stiffness = 460f)
+                                ) + fadeOut(tween(140)))
+                            }
+                        }
+                    },
+                    modifier = Modifier.fillMaxSize(),
+                    label = "MainFeedSubscreenTransition"
+                ) { currentSubscreen ->
+                    if (currentSubscreen != null) {
+                        val subscreenTitle = when (currentSubscreen) {
+                            "quickTools" -> "Tools"
+                            "antiInterference" -> "Do not disturb"
+                            "networkPing" -> "Network"
+                            "thermalBattery" -> "Thermal & battery"
+                            "liveMonitor" -> "Live Monitor"
+                            "screenRecord" -> "Screen Record"
+                            "crosshair" -> "Crosshair settings"
+                            "display" -> "Color Scheme"
+                            "touchRecord" -> "Touch Macro"
+                            "touchMacroEdit" -> state.touchRecords.firstOrNull { it.id == state.editingTouchRecordId }?.name ?: "Edit Macro"
+                            "panelCustomization" -> "Panel Customization"
+                            "appsManager" -> if (state.appsPickMode) "Edit Sidepanel Apps" else "More Apps"
+                            else -> "Settings"
+                        }
+                        val scrollState = rememberScrollState()
+                        val subscreenHazeState = rememberHazeState()
+                        val useBlur = state.blurSupported && state.panelBlur > 0
+                        val topOverlap by remember(scrollState) {
+                            derivedStateOf { (scrollState.value / 72f).coerceIn(0f, 1f) }
+                        }
+                        val showBottomFade by remember(scrollState) {
+                            derivedStateOf { scrollState.maxValue > 0 && scrollState.value < scrollState.maxValue }
+                        }
+
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(panelBg)
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null
+                                ) {}
+                        ) {
                         Column(
                             modifier = Modifier
                                 .fillMaxSize()
@@ -1616,93 +1739,11 @@ private fun MainSidepanelContent(
                             }
                         }
                     }
-                } else {
-                    val destinationOrder = remember { listOf("dashboard", "quickSettings", "settings") }
-                    val quickSettingsListState = rememberLazyListState()
-                    val pagerState = rememberPagerState(
-                        initialPage = destinationOrder.indexOf(state.activeDestination).coerceAtLeast(0)
-                    ) { destinationOrder.size }
-                    var pagerLockedBySlider by remember { mutableStateOf(false) }
-                    var programmaticTargetPage by remember { mutableStateOf<Int?>(null) }
-                    val pagerJumpAlpha = remember { Animatable(1f) }
-
-                    LaunchedEffect(state.activeDestination) {
-                        val targetPage = destinationOrder.indexOf(state.activeDestination).coerceAtLeast(0)
-                        if (pagerState.currentPage != targetPage) {
-                            programmaticTargetPage = targetPage
-                            try {
-                                if (abs(targetPage - pagerState.currentPage) > 1) {
-                                    pagerJumpAlpha.animateTo(0.35f, tween(65))
-                                    pagerState.scrollToPage(targetPage)
-                                    pagerJumpAlpha.animateTo(1f, tween(140))
-                                } else {
-                                    pagerJumpAlpha.snapTo(1f)
-                                    pagerState.animateScrollToPage(targetPage)
-                                }
-                            } finally {
-                                if (programmaticTargetPage == targetPage) {
-                                    programmaticTargetPage = null
-                                }
-                                if (pagerJumpAlpha.value < 1f) {
-                                    pagerJumpAlpha.snapTo(1f)
-                                }
-                            }
-                        }
-                    }
-
-                    LaunchedEffect(pagerState) {
-                        snapshotFlow { pagerState.settledPage to pagerState.isScrollInProgress }
-                            .collect { (settled, scrolling) ->
-                                if (!scrolling && programmaticTargetPage == null) {
-                                    val targetDest = destinationOrder.getOrElse(settled) { "dashboard" }
-                                    if (state.activeDestination != targetDest) {
-                                        state.activeDestination = targetDest
-                                    }
-                                }
-                            }
-                    }
-
-                    CompositionLocalProvider(
-                        LocalSidePanelPagerLock provides { locked -> pagerLockedBySlider = locked }
-                    ) {
-                        HorizontalPager(
-                            state = pagerState,
-                            userScrollEnabled = !pagerLockedBySlider,
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .graphicsLayer { alpha = pagerJumpAlpha.value },
-                            beyondViewportPageCount = 2
-                        ) { page ->
-                            when (page) {
-                                0 -> {
-                                    SidePanelNormalFeedList(
-                                        blocks = dashboardBlocks,
-                                        state = state,
-                                        listState = feedListState,
-                                        emptyTitle = "No widgets on home screen",
-                                        emptySubtitle = "Drag or add widgets from the widget library"
-                                    )
-                                }
-                                1 -> {
-                                    SidePanelQuickSettingsGrid(
-                                        state = state,
-                                        listState = quickSettingsListState
-                                    )
-                                }
-                                2 -> {
-                                    PanelCustomizationContent(
-                                        state = state,
-                                        blurSupported = state.blurSupported,
-                                        onConfigureWidgets = { state.toggleEditMode(true) }
-                                    )
-                                }
-                            }
-                        }
-                    }
                 }
             }
         }
     }
+}
 }
 
 @Composable
