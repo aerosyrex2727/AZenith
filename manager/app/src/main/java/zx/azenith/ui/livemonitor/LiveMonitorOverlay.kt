@@ -35,9 +35,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -217,12 +219,16 @@ fun FloatingMonitorPill(
                         modifier = baseModifier
                     ) {
                         Column(
-                            modifier = Modifier.padding(6.dp),
+                            modifier = Modifier
+                                .width(IntrinsicSize.Max)
+                                .padding(6.dp),
                             verticalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
                             if (hasHeroRow) {
                                 Row(
-                                    modifier = Modifier.height(IntrinsicSize.Min),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(IntrinsicSize.Min),
                                     horizontalArrangement = Arrangement.spacedBy(5.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
@@ -266,7 +272,9 @@ fun FloatingMonitorPill(
                                         Surface(
                                             shape = RoundedCornerShape(12.dp),
                                             color = scheme.surfaceContainerHighest,
-                                            modifier = Modifier.fillMaxHeight()
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .fillMaxHeight()
                                         ) {
                                             Column(
                                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
@@ -321,16 +329,24 @@ fun FloatingMonitorPill(
                             }
 
                             if (gridMetrics.isNotEmpty()) {
-                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Column(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
                                     gridMetrics.chunked(2).forEach { rowMetrics ->
-                                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                        ) {
                                             rowMetrics.forEach { (label, value, accent) ->
                                                 Surface(
                                                     shape = RoundedCornerShape(10.dp),
-                                                    color = scheme.surfaceContainerHighest
+                                                    color = scheme.surfaceContainerHighest,
+                                                    modifier = Modifier.weight(1f)
                                                 ) {
                                                     Row(
                                                         modifier = Modifier
+                                                            .fillMaxWidth()
                                                             .widthIn(min = 76.dp)
                                                             .padding(horizontal = 7.dp, vertical = 4.dp),
                                                         verticalAlignment = Alignment.CenterVertically,

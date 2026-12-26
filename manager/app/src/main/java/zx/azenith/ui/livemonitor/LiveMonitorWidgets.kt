@@ -230,9 +230,9 @@ fun LiveMonitorSubscreen(
         listOf(
             "cpu" to "CPU load",
             "gpu" to "GPU load",
-            "ping" to "Network ping",
+            "ping" to "Ping",
             "battery" to "Battery level",
-            "profile" to "Active profile"
+            "profile" to "Profile"
         )
     }
 
