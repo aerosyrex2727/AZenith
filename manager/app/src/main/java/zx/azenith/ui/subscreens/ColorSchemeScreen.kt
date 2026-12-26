@@ -549,7 +549,9 @@ private fun LazyListScope.schemeItems(
 ) {
     item {
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 44.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -564,7 +566,6 @@ private fun LazyListScope.schemeItems(
                     color = MaterialTheme.colorScheme.secondaryContainer,
                     contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
                     modifier = Modifier
-                        .padding(top = 8.dp)
                         .clip(CircleShape)
                         .clickable(onClick = onResetAll)
                 ) {
