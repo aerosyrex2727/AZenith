@@ -79,6 +79,7 @@ import androidx.compose.material.icons.rounded.BrightnessAuto
 import androidx.compose.material.icons.rounded.BrightnessHigh
 import androidx.compose.material.icons.rounded.BrightnessLow
 import androidx.compose.material.icons.rounded.BrightnessMedium
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -364,19 +365,52 @@ private fun RefreshRateWidget(
                         )
                     }
                 }
+                val pendingHz = state.pendingRefreshRateHz
+                val isApplying = pendingHz != null
                 Surface(
                     shape = CircleShape,
                     color = scheme.surfaceContainerHighest
                 ) {
-                    Text(
-                        text = "$currentHz Hz",
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontWeight = FontWeight.Bold,
-                            fontFeatureSettings = "tnum"
-                        ),
-                        color = scheme.primary,
-                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
-                    )
+                    AnimatedContent(
+                        targetState = pendingHz,
+                        transitionSpec = {
+                            fadeIn(tween(150)) togetherWith fadeOut(tween(120))
+                        },
+                        label = "RefreshRateBadgeState"
+                    ) { targetPending ->
+                        if (targetPending != null) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(11.dp),
+                                    strokeWidth = 1.8.dp,
+                                    color = scheme.primary
+                                )
+                                Text(
+                                    text = "$targetPending Hz",
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontWeight = FontWeight.Bold,
+                                        fontFeatureSettings = "tnum"
+                                    ),
+                                    color = scheme.primary,
+                                    maxLines = 1
+                                )
+                            }
+                        } else {
+                            Text(
+                                text = "$currentHz Hz",
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontWeight = FontWeight.Bold,
+                                    fontFeatureSettings = "tnum"
+                                ),
+                                color = scheme.primary,
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
+                            )
+                        }
+                    }
                 }
             }
 
@@ -388,12 +422,16 @@ private fun RefreshRateWidget(
                 Modifier.fillMaxWidth()
             }
 
+            val pendingHz = state.pendingRefreshRateHz
+            val isApplying = pendingHz != null
+
             Row(
                 modifier = rowModifier,
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 rates.forEach { hz ->
-                    val isSelected = kotlin.math.abs(hz - currentHz) <= 2
+                    val isPendingTarget = pendingHz != null && kotlin.math.abs(hz - pendingHz) <= 2
+                    val isSelected = if (isApplying) isPendingTarget else kotlin.math.abs(hz - currentHz) <= 2
                     val containerColor by animateColorAsState(
                         targetValue = if (isSelected) scheme.primaryContainer else scheme.surfaceContainerHighest,
                         animationSpec = tween(durationMillis = 220),
@@ -404,27 +442,55 @@ private fun RefreshRateWidget(
                         animationSpec = tween(durationMillis = 220),
                         label = "RefreshRateChipFg"
                     )
+                    val chipAlpha by animateFloatAsState(
+                        targetValue = if (isApplying && !isPendingTarget) 0.55f else 1f,
+                        animationSpec = tween(durationMillis = 180),
+                        label = "RefreshRateChipAlpha"
+                    )
                     val shape = RoundedCornerShape(12.dp)
                     Surface(
                         shape = shape,
                         color = containerColor,
                         contentColor = contentColor,
                         modifier = (if (rates.size <= 4) Modifier.weight(1f) else Modifier.widthIn(min = 56.dp))
+                            .alpha(chipAlpha)
                             .clip(shape)
-                            .clickable { state.selectRefreshRate(hz) }
+                            .clickable(enabled = !isApplying) { state.selectRefreshRate(hz) }
                     ) {
-                        Text(
-                            text = "${hz}Hz",
-                            style = MaterialTheme.typography.labelMedium.copy(
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                fontFeatureSettings = "tnum"
-                            ),
-                            color = contentColor,
-                            textAlign = TextAlign.Center,
-                            maxLines = 1,
-                            softWrap = false,
-                            modifier = Modifier.padding(vertical = 8.dp, horizontal = 6.dp)
-                        )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 8.dp, horizontal = 6.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            AnimatedContent(
+                                targetState = isPendingTarget,
+                                transitionSpec = {
+                                    fadeIn(tween(150)) togetherWith fadeOut(tween(120))
+                                },
+                                label = "RefreshRateChipContent"
+                            ) { loadingThisChip ->
+                                if (loadingThisChip) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(16.dp),
+                                        strokeWidth = 2.dp,
+                                        color = contentColor
+                                    )
+                                } else {
+                                    Text(
+                                        text = "${hz}Hz",
+                                        style = MaterialTheme.typography.labelMedium.copy(
+                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                            fontFeatureSettings = "tnum"
+                                        ),
+                                        color = contentColor,
+                                        textAlign = TextAlign.Center,
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }

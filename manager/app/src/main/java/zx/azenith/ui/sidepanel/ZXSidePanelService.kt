@@ -2871,18 +2871,21 @@ class ZXSidePanelService : Service(), LifecycleOwner, ViewModelStoreOwner, Saved
 
     private var displayManager: DisplayManager? = null
     private var refreshRateDisplayListener: DisplayManager.DisplayListener? = null
+    private var refreshRateTimeoutJob: Job? = null
+
+    private fun readCurrentDisplayHz(): Int? = runCatching {
+        displayManager?.getDisplay(android.view.Display.DEFAULT_DISPLAY)?.mode?.refreshRate?.roundToInt()
+            ?.takeIf { it > 0 }
+            ?: displayManager?.getDisplay(android.view.Display.DEFAULT_DISPLAY)?.refreshRate?.roundToInt()
+                ?.takeIf { it > 0 }
+    }.getOrNull()
 
     private fun startRefreshRateMonitor() {
         displayManager = runCatching {
             getSystemService(Context.DISPLAY_SERVICE) as DisplayManager
         }.getOrNull()
 
-        val currentDisplayHz = runCatching {
-            displayManager?.getDisplay(android.view.Display.DEFAULT_DISPLAY)?.mode?.refreshRate?.roundToInt()
-                ?.takeIf { it > 0 }
-                ?: displayManager?.getDisplay(android.view.Display.DEFAULT_DISPLAY)?.refreshRate?.roundToInt()
-                    ?.takeIf { it > 0 }
-        }.getOrNull()
+        val currentDisplayHz = readCurrentDisplayHz()
 
         val rates = runCatching {
             getSupportedRefreshRatesPicker(this)
@@ -2898,11 +2901,15 @@ class ZXSidePanelService : Service(), LifecycleOwner, ViewModelStoreOwner, Saved
         panelState.supportedRefreshRates.addAll(resolvedRates)
 
         fun syncCurrentHz() {
-            val hz = runCatching {
-                displayManager?.getDisplay(android.view.Display.DEFAULT_DISPLAY)?.refreshRate?.roundToInt()
-            }.getOrNull()
+            val hz = readCurrentDisplayHz()
             if (hz != null && hz > 0) {
                 panelState.currentRefreshRate = hz
+                val pending = panelState.pendingRefreshRateHz
+                if (pending != null && kotlin.math.abs(hz - pending) <= 2) {
+                    refreshRateTimeoutJob?.cancel()
+                    refreshRateTimeoutJob = null
+                    panelState.pendingRefreshRateHz = null
+                }
             }
         }
         syncCurrentHz()
@@ -2925,6 +2932,9 @@ class ZXSidePanelService : Service(), LifecycleOwner, ViewModelStoreOwner, Saved
     }
 
     private fun stopRefreshRateMonitor() {
+        refreshRateTimeoutJob?.cancel()
+        refreshRateTimeoutJob = null
+        panelState.pendingRefreshRateHz = null
         refreshRateDisplayListener?.let { listener ->
             runCatching { displayManager?.unregisterDisplayListener(listener) }
         }
@@ -2938,6 +2948,17 @@ class ZXSidePanelService : Service(), LifecycleOwner, ViewModelStoreOwner, Saved
                 putExtra("fps", hz)
             }
             sendBroadcast(intent)
+        }
+        refreshRateTimeoutJob?.cancel()
+        refreshRateTimeoutJob = serviceScope.launch {
+            delay(2200L)
+            readCurrentDisplayHz()?.let { actual ->
+                panelState.currentRefreshRate = actual
+            }
+            if (panelState.pendingRefreshRateHz == hz) {
+                panelState.pendingRefreshRateHz = null
+            }
+            refreshRateTimeoutJob = null
         }
     }
 

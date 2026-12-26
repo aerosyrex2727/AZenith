@@ -361,6 +361,8 @@ class ZXSidePanelStateHolder {
     var crosshair by mutableStateOf(SidePanelCrosshairState())
     var nowPlaying by mutableStateOf(SidePanelNowPlayingState())
     var currentRefreshRate by mutableIntStateOf(60)
+    var pendingRefreshRateHz by mutableStateOf<Int?>(null)
+    val isRefreshRateApplying: Boolean get() = pendingRefreshRateHz != null
     val supportedRefreshRates = mutableStateListOf<Int>()
     val touchRecords = mutableStateListOf<SidePanelTouchRecordItem>()
     var touchRecPhase by mutableStateOf(TouchRecPhase.IDLE)
@@ -973,7 +975,9 @@ class ZXSidePanelStateHolder {
     }
 
     fun selectRefreshRate(hz: Int) {
-        currentRefreshRate = hz
+        if (pendingRefreshRateHz != null) return
+        if (kotlin.math.abs(hz - currentRefreshRate) <= 2) return
+        pendingRefreshRateHz = hz
         onRefreshRateSelectedRequest?.invoke(hz)
     }
 
