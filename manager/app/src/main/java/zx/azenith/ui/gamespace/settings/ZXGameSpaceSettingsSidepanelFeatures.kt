@@ -86,6 +86,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -166,8 +167,10 @@ internal fun LiveMonitorSubPane(
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         SidepanelSubTabHeader(
-            title = "Live Monitor",
-            subtitle = if (lm.enabled) "Enabled globally for all apps" else "Disabled",
+            title = stringResource(R.string.livemonitor_title),
+            subtitle = stringResource(
+                if (lm.enabled) R.string.livemonitor_enabled_globally else R.string.disabled
+            ),
             onBackClick = onBackClick
         )
 
@@ -181,8 +184,8 @@ internal fun LiveMonitorSubPane(
         ) {
             SettingsSwitchCard(
                 icon = Icons.Rounded.MonitorHeart,
-                title = "Enable Live Monitor",
-                summary = "Global floating telemetry overlay across all games",
+                title = stringResource(R.string.livemonitor_enable_title),
+                summary = stringResource(R.string.livemonitor_enable_gamespace_desc),
                 checked = lm.enabled,
                 onCheckedChange = { checked -> updateLm { it.copy(enabled = checked) } }
             )
@@ -207,7 +210,7 @@ internal fun LiveMonitorSubPane(
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        text = "Layout Style",
+                        text = stringResource(R.string.livemonitor_layout_style),
                         style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                         color = scheme.onSurface
                     )
@@ -216,21 +219,21 @@ internal fun LiveMonitorSubPane(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         RecPresetPill(
-                            label = "Default",
+                            label = stringResource(R.string.livemonitor_layout_default),
                             selected = lm.layoutStyle == "default",
                             onClick = { updateLm { it.copy(layoutStyle = "default") } },
                             modifier = Modifier.weight(1f),
                             enabled = lm.enabled
                         )
                         RecPresetPill(
-                            label = "Minimal",
+                            label = stringResource(R.string.livemonitor_layout_minimal),
                             selected = lm.layoutStyle == "minimal",
                             onClick = { updateLm { it.copy(layoutStyle = "minimal") } },
                             modifier = Modifier.weight(1f),
                             enabled = lm.enabled
                         )
                         RecPresetPill(
-                            label = "Stacked",
+                            label = stringResource(R.string.livemonitor_layout_stacked),
                             selected = lm.layoutStyle == "stacked",
                             onClick = { updateLm { it.copy(layoutStyle = "stacked") } },
                             modifier = Modifier.weight(1f),
@@ -241,7 +244,7 @@ internal fun LiveMonitorSubPane(
 
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        text = "Temperature Source",
+                        text = stringResource(R.string.livemonitor_temp_source),
                         style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                         color = scheme.onSurface
                     )
@@ -251,8 +254,17 @@ internal fun LiveMonitorSubPane(
                     ) {
                         tempOptions.forEach { (id, label) ->
                             val selected = if (id == "off") !lm.showTemp else lm.showTemp && lm.tempSource == id
+                            val localizedLabel = when (id) {
+                                "off" -> stringResource(R.string.common_off)
+                                "battery" -> stringResource(R.string.livemonitor_temp_battery)
+                                "soc" -> stringResource(R.string.livemonitor_temp_soc)
+                                "cpu" -> stringResource(R.string.livemonitor_temp_cpu)
+                                "gpu" -> stringResource(R.string.livemonitor_temp_gpu)
+                                "skin" -> stringResource(R.string.livemonitor_temp_skin)
+                                else -> label
+                            }
                             RecPresetPill(
-                                label = label,
+                                label = localizedLabel,
                                 selected = selected,
                                 onClick = {
                                     if (id == "off") {
@@ -274,7 +286,7 @@ internal fun LiveMonitorSubPane(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("Opacity", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
+                        Text(stringResource(R.string.livemonitor_opacity), style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
                         Surface(
                             shape = RoundedCornerShape(10.dp),
                             color = scheme.surfaceContainerHighest
@@ -302,7 +314,7 @@ internal fun LiveMonitorSubPane(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("Scale", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
+                        Text(stringResource(R.string.livemonitor_scale), style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
                         Surface(
                             shape = RoundedCornerShape(10.dp),
                             color = scheme.surfaceContainerHighest
@@ -337,8 +349,8 @@ internal fun LiveMonitorSubPane(
                 Box(modifier = Modifier.weight(1f)) {
                     SettingsSwitchCard(
                         icon = Icons.Rounded.Memory,
-                        title = "CPU Load",
-                        summary = "Show CPU usage percentage",
+                        title = stringResource(R.string.livemonitor_cpu_load_title),
+                        summary = stringResource(R.string.livemonitor_cpu_load_desc),
                         checked = lm.showCpu,
                         onCheckedChange = { v -> updateLm { it.copy(showCpu = v) } },
                         enabled = lm.enabled
@@ -347,8 +359,8 @@ internal fun LiveMonitorSubPane(
                 Box(modifier = Modifier.weight(1f)) {
                     SettingsSwitchCard(
                         icon = Icons.Rounded.Memory,
-                        title = "GPU Load",
-                        summary = "Show GPU usage percentage",
+                        title = stringResource(R.string.livemonitor_gpu_load_title),
+                        summary = stringResource(R.string.livemonitor_gpu_load_desc),
                         checked = lm.showGpu,
                         onCheckedChange = { v -> updateLm { it.copy(showGpu = v) } },
                         enabled = lm.enabled
@@ -362,8 +374,8 @@ internal fun LiveMonitorSubPane(
                 Box(modifier = Modifier.weight(1f)) {
                     SettingsSwitchCard(
                         icon = Icons.Rounded.NetworkPing,
-                        title = "Network Ping",
-                        summary = "Show latency in ms",
+                        title = stringResource(R.string.livemonitor_ping_title),
+                        summary = stringResource(R.string.livemonitor_ping_desc),
                         checked = lm.showPing,
                         onCheckedChange = { v -> updateLm { it.copy(showPing = v) } },
                         enabled = lm.enabled
@@ -372,8 +384,8 @@ internal fun LiveMonitorSubPane(
                 Box(modifier = Modifier.weight(1f)) {
                     SettingsSwitchCard(
                         icon = Icons.Rounded.BatteryChargingFull,
-                        title = "Battery Level",
-                        summary = "Show battery percentage",
+                        title = stringResource(R.string.livemonitor_battery_title),
+                        summary = stringResource(R.string.livemonitor_battery_desc),
                         checked = lm.showBattery,
                         onCheckedChange = { v -> updateLm { it.copy(showBattery = v) } },
                         enabled = lm.enabled
@@ -387,8 +399,8 @@ internal fun LiveMonitorSubPane(
                 Box(modifier = Modifier.weight(1f)) {
                     SettingsSwitchCard(
                         icon = Icons.Rounded.Speed,
-                        title = "Active Profile",
-                        summary = "Show active performance profile",
+                        title = stringResource(R.string.livemonitor_profile_title),
+                        summary = stringResource(R.string.livemonitor_profile_desc),
                         checked = lm.showProfile,
                         onCheckedChange = { v -> updateLm { it.copy(showProfile = v) } },
                         enabled = lm.enabled
@@ -400,8 +412,8 @@ internal fun LiveMonitorSubPane(
 
         SettingsActionCard(
             icon = Icons.Rounded.RestartAlt,
-            title = "Reset Configuration",
-            summary = "Restore Live Monitor metrics and layout to default",
+            title = stringResource(R.string.livemonitor_reset_title),
+            summary = stringResource(R.string.livemonitor_reset_desc),
             enabled = lm.enabled,
             onClick = { showResetDialog = true }
         )
@@ -414,13 +426,13 @@ internal fun LiveMonitorSubPane(
         spec = DialogSpec.Confirm
     ) {
         Text(
-            text = "Reset Live Monitor?",
+            text = stringResource(R.string.livemonitor_reset_dialog_title),
             style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
             color = scheme.onSurface
         )
         Spacer(Modifier.height(8.dp))
         Text(
-            text = "Restore all Live Monitor metrics, layout style, opacity, and scale to default values?",
+            text = stringResource(R.string.livemonitor_reset_dialog_desc),
             style = MaterialTheme.typography.bodyMedium,
             color = scheme.onSurfaceVariant
         )
@@ -541,8 +553,12 @@ internal fun PerAppColorSchemeSubPane(
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 SidepanelSubTabHeader(
-                    title = "Per-App Color Scheme",
-                    subtitle = if (activeCount > 0) "$activeCount active • ${items.size} enabled apps" else "${items.size} enabled apps",
+                    title = stringResource(R.string.colorscheme_per_app_title),
+                    subtitle = if (activeCount > 0) {
+                        stringResource(R.string.sidepanel_active_summary, activeCount, items.size)
+                    } else {
+                        pluralStringResource(R.plurals.gamespace_enabled_app_count, items.size, items.size)
+                    },
                     onBackClick = onBackClick
                 )
 
@@ -564,12 +580,12 @@ internal fun PerAppColorSchemeSubPane(
                         ) {
                             Icon(Icons.Rounded.Palette, contentDescription = null, tint = scheme.onSurfaceVariant, modifier = Modifier.size(30.dp))
                             Text(
-                                "No enabled apps in App List",
+                                stringResource(R.string.sidepanel_no_enabled_apps_title),
                                 style = MaterialTheme.typography.titleMedium,
                                 color = scheme.onSurface
                             )
                             Text(
-                                "Enable apps in App List first to configure Per-App Color Scheme here.",
+                                stringResource(R.string.colorscheme_empty_desc),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = scheme.onSurfaceVariant
                             )
@@ -583,7 +599,7 @@ internal fun PerAppColorSchemeSubPane(
                             .onGloballyPositioned { onFirstPositioned() }
                     ) {
                         ExpressiveList(
-                            title = "Enabled Apps",
+                            title = stringResource(R.string.sidepanel_enabled_apps),
                             containerColor = scheme.surfaceContainerHigh,
                             content = items.map { entry ->
                                 {
@@ -707,8 +723,12 @@ internal fun PerAppCrosshairSubPane(
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 SidepanelSubTabHeader(
-                    title = "Crosshair",
-                    subtitle = if (activeCount > 0) "$activeCount active • ${items.size} enabled apps" else "${items.size} enabled apps",
+                    title = stringResource(R.string.crosshair_title),
+                    subtitle = if (activeCount > 0) {
+                        stringResource(R.string.sidepanel_active_summary, activeCount, items.size)
+                    } else {
+                        pluralStringResource(R.plurals.gamespace_enabled_app_count, items.size, items.size)
+                    },
                     onBackClick = onBackClick
                 )
 
@@ -730,12 +750,12 @@ internal fun PerAppCrosshairSubPane(
                         ) {
                             Icon(Icons.Rounded.MyLocation, contentDescription = null, tint = scheme.onSurfaceVariant, modifier = Modifier.size(30.dp))
                             Text(
-                                "No enabled apps in App List",
+                                stringResource(R.string.sidepanel_no_enabled_apps_title),
                                 style = MaterialTheme.typography.titleMedium,
                                 color = scheme.onSurface
                             )
                             Text(
-                                "Enable apps in App List first to configure Crosshair here.",
+                                stringResource(R.string.crosshair_empty_desc),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = scheme.onSurfaceVariant
                             )
@@ -749,7 +769,7 @@ internal fun PerAppCrosshairSubPane(
                             .onGloballyPositioned { onFirstPositioned() }
                     ) {
                         ExpressiveList(
-                            title = "Enabled Apps",
+                            title = stringResource(R.string.sidepanel_enabled_apps),
                             containerColor = scheme.surfaceContainerHigh,
                             content = items.map { entry ->
                                 {

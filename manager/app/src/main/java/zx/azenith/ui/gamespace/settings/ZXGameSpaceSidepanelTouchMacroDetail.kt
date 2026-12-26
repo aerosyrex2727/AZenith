@@ -63,6 +63,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -70,6 +71,7 @@ import java.util.Locale
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import zx.azenith.R
 import zx.azenith.ui.component.AZenithSheet
 import zx.azenith.ui.component.DialogSpec
 import zx.azenith.ui.component.RegisterGamepadActions
@@ -138,10 +140,18 @@ internal fun GameSpaceSidepanelTouchMacroDetail(
         if (uri != null) {
             ZXSidePanelConfigStore.exportTouchMacroToUri(context, current, uri)
                 .onSuccess {
-                    Toast.makeText(context, "Saved ${current.name}", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(
+                        context,
+                        context.getString(R.string.touchmacro_saved_toast, current.name),
+                        Toast.LENGTH_SHORT
+                    ).show()
                 }
                 .onFailure { err ->
-                    Toast.makeText(context, err.message ?: "Save failed", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(
+                        context,
+                        err.message ?: context.getString(R.string.touchmacro_save_failed_toast),
+                        Toast.LENGTH_SHORT
+                    ).show()
                 }
         }
     }
@@ -159,10 +169,10 @@ internal fun GameSpaceSidepanelTouchMacroDetail(
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         val sec = current.durationMs / 1000.0
-        val mode = if (current.loopMode) "Loop" else "Once"
+        val mode = stringResource(if (current.loopMode) R.string.touchmacro_mode_loop else R.string.touchmacro_mode_once)
         SidepanelSubTabHeader(
             title = current.name,
-            subtitle = String.format(Locale.US, "%.1fs • %.2gx • %s", sec, current.speed, mode),
+            subtitle = String.format(Locale.getDefault(), "%.1fs • %.2gx • %s", sec, current.speed, mode),
             onBackClick = onBackClick
         )
 
@@ -170,7 +180,7 @@ internal fun GameSpaceSidepanelTouchMacroDetail(
 
         SettingsActionCard(
             icon = Icons.Rounded.Edit,
-            title = "Rename Macro",
+            title = stringResource(R.string.touchmacro_rename_title),
             summary = current.name,
             onClick = {
                 renameDraft = current.name
@@ -193,7 +203,7 @@ internal fun GameSpaceSidepanelTouchMacroDetail(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Overlay Size",
+                        text = stringResource(R.string.touchmacro_overlay_size),
                         style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
                     )
                     Surface(
@@ -227,7 +237,7 @@ internal fun GameSpaceSidepanelTouchMacroDetail(
             }
         }
 
-        SidepanelSectionLabel("Enabled Apps")
+        SidepanelSectionLabel(stringResource(R.string.touchmacro_enabled_apps_section))
 
         if (applistApps.isEmpty()) {
             Surface(
@@ -236,7 +246,7 @@ internal fun GameSpaceSidepanelTouchMacroDetail(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text(
-                    text = "Enable apps in App List first to bind this macro per app.",
+                    text = stringResource(R.string.touchmacro_enabled_apps_empty),
                     style = MaterialTheme.typography.bodySmall,
                     color = scheme.onSurfaceVariant,
                     modifier = Modifier.padding(16.dp)
@@ -303,7 +313,7 @@ internal fun GameSpaceSidepanelTouchMacroDetail(
                                             overflow = TextOverflow.Ellipsis
                                         )
                                         Text(
-                                            text = if (checked) "Enabled" else "Off",
+                                            text = stringResource(if (checked) R.string.common_enabled else R.string.common_off),
                                             style = MaterialTheme.typography.bodySmall,
                                             color = cardFg.copy(alpha = 0.72f),
                                             maxLines = 1
@@ -330,15 +340,15 @@ internal fun GameSpaceSidepanelTouchMacroDetail(
 
         SettingsActionCard(
             icon = Icons.Rounded.Share,
-            title = "Export Macro",
-            summary = "Save to folder or share config file",
+            title = stringResource(R.string.touchmacro_export_title),
+            summary = stringResource(R.string.touchmacro_export_desc),
             onClick = { showExportSheet = true }
         )
 
         SettingsActionCard(
             icon = Icons.Rounded.Delete,
-            title = "Delete Macro",
-            summary = "Permanently remove this touch macro",
+            title = stringResource(R.string.touchmacro_delete_title),
+            summary = stringResource(R.string.touchmacro_delete_desc),
             onClick = { showDeleteDialog = true }
         )
     }
@@ -350,18 +360,21 @@ internal fun GameSpaceSidepanelTouchMacroDetail(
                 showExportSheet = false
                 requestHideExportSheet = false
             },
-            title = "Export Macro",
+            title = stringResource(R.string.touchmacro_export_title),
             subtitle = current.name,
             style = SheetRowStyle.Action,
             items = listOf(
                 SheetItem(
-                    label = "Save to folder",
-                    summary = "Save ${ZXSidePanelConfigStore.suggestedTouchMacroFileName(current)} to device storage",
+                    label = stringResource(R.string.touchmacro_save_to_folder),
+                    summary = stringResource(
+                        R.string.touchmacro_save_to_folder_desc,
+                        ZXSidePanelConfigStore.suggestedTouchMacroFileName(current)
+                    ),
                     icon = Icons.Rounded.FolderSpecial
                 ),
                 SheetItem(
-                    label = "Share macro",
-                    summary = "Share touch macro config to other apps",
+                    label = stringResource(R.string.touchmacro_share_title),
+                    summary = stringResource(R.string.touchmacro_share_desc),
                     icon = Icons.Rounded.Share
                 )
             ),
@@ -371,7 +384,11 @@ internal fun GameSpaceSidepanelTouchMacroDetail(
                 } else {
                     ZXSidePanelConfigStore.shareTouchMacro(context, current)
                         .onFailure { err ->
-                            Toast.makeText(context, err.message ?: "Share failed", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(
+                                context,
+                                err.message ?: context.getString(R.string.touchmacro_share_failed_toast),
+                                Toast.LENGTH_SHORT
+                            ).show()
                         }
                 }
             },

@@ -120,7 +120,7 @@ internal fun GameSpaceSidepanelColorDetail(
     ) {
         SidepanelSubTabHeader(
             title = appLabel,
-            subtitle = "Per-App Color Scheme",
+            subtitle = stringResource(R.string.colorscheme_per_app_title),
             onBackClick = onBackClick
         )
 
@@ -314,7 +314,7 @@ internal fun GameSpaceSidepanelColorDetail(
                             modifier = Modifier.size(14.dp)
                         )
                         Text(
-                            text = "Reset",
+                            text = stringResource(R.string.common_reset),
                             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold)
                         )
                     }

@@ -73,10 +73,12 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
+import zx.azenith.R
 import zx.azenith.ui.component.RegisterGamepadActions
 import zx.azenith.ui.component.ZenithSlider
 import zx.azenith.ui.gamespace.SettingsSwitchCard
@@ -147,7 +149,7 @@ internal fun GameSpaceSidepanelCrosshairDetail(
     ) {
         SidepanelSubTabHeader(
             title = appLabel,
-            subtitle = "Crosshair",
+            subtitle = stringResource(R.string.crosshair_title),
             onBackClick = onBackClick
         )
 
@@ -209,7 +211,7 @@ internal fun GameSpaceSidepanelCrosshairDetail(
                             label = "GsCrosshairStatusLabel"
                         ) { active ->
                             Text(
-                                text = if (active) "Active" else "Off",
+                                text = stringResource(if (active) R.string.common_active else R.string.common_off),
                                 style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                                 color = statusFg,
                                 modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp)
@@ -238,8 +240,8 @@ internal fun GameSpaceSidepanelCrosshairDetail(
 
         SettingsSwitchCard(
             icon = Icons.Rounded.MyLocation,
-            title = "Enable Crosshair",
-            summary = "Show reticle overlay in $appLabel",
+            title = stringResource(R.string.crosshair_enable_title),
+            summary = stringResource(R.string.crosshair_enable_desc, appLabel),
             checked = ch.enabled,
             onCheckedChange = { v -> updateCh { it.copy(enabled = v) } }
         )
@@ -253,7 +255,7 @@ internal fun GameSpaceSidepanelCrosshairDetail(
         ) {
             Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Text(
-                    text = "Layers & Style",
+                    text = stringResource(R.string.crosshair_layers_style),
                     style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                     color = scheme.onSurface
                 )
@@ -263,7 +265,7 @@ internal fun GameSpaceSidepanelCrosshairDetail(
                 ) {
                     GameSpaceCrosshairLayerTile(
                         icon = Icons.Rounded.FiberManualRecord,
-                        label = "Dot",
+                        contentDescription = stringResource(R.string.cd_crosshair_dot),
                         checked = ch.showDot,
                         enabled = ch.enabled,
                         onClick = { toggleLayer("showDot") },
@@ -271,7 +273,7 @@ internal fun GameSpaceSidepanelCrosshairDetail(
                     )
                     GameSpaceCrosshairLayerTile(
                         icon = Icons.Rounded.Add,
-                        label = "Cross",
+                        contentDescription = stringResource(R.string.cd_crosshair_cross),
                         checked = ch.showCross,
                         enabled = ch.enabled,
                         onClick = { toggleLayer("showCross") },
@@ -279,7 +281,7 @@ internal fun GameSpaceSidepanelCrosshairDetail(
                     )
                     GameSpaceCrosshairLayerTile(
                         icon = Icons.Rounded.RadioButtonUnchecked,
-                        label = "Circle",
+                        contentDescription = stringResource(R.string.cd_crosshair_circle),
                         checked = ch.showCircle,
                         enabled = ch.enabled,
                         onClick = { toggleLayer("showCircle") },
@@ -287,7 +289,7 @@ internal fun GameSpaceSidepanelCrosshairDetail(
                     )
                     GameSpaceCrosshairLayerTile(
                         icon = Icons.Rounded.KeyboardArrowUp,
-                        label = "Angle",
+                        contentDescription = stringResource(R.string.cd_crosshair_angle),
                         checked = ch.showAngle,
                         enabled = ch.enabled,
                         onClick = { toggleLayer("showAngle") },
@@ -295,7 +297,7 @@ internal fun GameSpaceSidepanelCrosshairDetail(
                     )
                     GameSpaceCrosshairLayerTile(
                         icon = Icons.Rounded.CropSquare,
-                        label = "Outline",
+                        contentDescription = stringResource(R.string.cd_crosshair_outline),
                         checked = ch.outline,
                         enabled = ch.enabled,
                         onClick = {
@@ -308,7 +310,7 @@ internal fun GameSpaceSidepanelCrosshairDetail(
                 }
 
                 Text(
-                    text = "Reticle Color",
+                    text = stringResource(R.string.crosshair_reticle_color),
                     style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                     color = scheme.onSurface
                 )
@@ -369,7 +371,7 @@ internal fun GameSpaceSidepanelCrosshairDetail(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Geometry",
+                        text = stringResource(R.string.crosshair_geometry),
                         style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                         color = scheme.onSurface
                     )
@@ -399,7 +401,7 @@ internal fun GameSpaceSidepanelCrosshairDetail(
                                     modifier = Modifier.size(14.dp)
                                 )
                                 Text(
-                                    text = "Reset",
+                                    text = stringResource(R.string.common_reset),
                                     style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold)
                                 )
                             }
@@ -409,7 +411,7 @@ internal fun GameSpaceSidepanelCrosshairDetail(
 
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     GameSpaceCrosshairSliderRow(
-                        label = "Size",
+                        label = stringResource(R.string.crosshair_size),
                         valueText = "${ch.size.roundToInt()}dp",
                         value = ch.size,
                         valueRange = 8f..56f,
@@ -417,7 +419,7 @@ internal fun GameSpaceSidepanelCrosshairDetail(
                         onValueChange = { v -> updateCh { it.copy(size = v.coerceIn(8f, 56f)) } }
                     )
                     GameSpaceCrosshairSliderRow(
-                        label = "Thickness",
+                        label = stringResource(R.string.crosshair_thickness),
                         valueText = if (ch.thickness % 1f == 0f) "${ch.thickness.roundToInt()}dp" else "${ch.thickness}dp",
                         value = ch.thickness,
                         valueRange = 1f..8f,
@@ -429,7 +431,7 @@ internal fun GameSpaceSidepanelCrosshairDetail(
                         }
                     )
                     GameSpaceCrosshairSliderRow(
-                        label = "Center Gap",
+                        label = stringResource(R.string.crosshair_center_gap),
                         valueText = "${ch.gap.roundToInt()}dp",
                         value = ch.gap,
                         valueRange = 0f..28f,
@@ -445,7 +447,7 @@ internal fun GameSpaceSidepanelCrosshairDetail(
 @Composable
 private fun GameSpaceCrosshairLayerTile(
     icon: ImageVector,
-    label: String,
+    contentDescription: String,
     checked: Boolean,
     enabled: Boolean,
     onClick: () -> Unit,
@@ -470,23 +472,14 @@ private fun GameSpaceCrosshairLayerTile(
             .clip(RoundedCornerShape(14.dp))
             .clickable(enabled = enabled, onClick = onClick)
     ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
-            verticalAlignment = Alignment.CenterVertically
+        Box(
+            modifier = Modifier.padding(vertical = 11.dp),
+            contentAlignment = Alignment.Center
         ) {
             Icon(
                 imageVector = icon,
-                contentDescription = null,
-                modifier = Modifier.size(15.dp)
-            )
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelMedium.copy(
-                    fontWeight = if (checked) FontWeight.Bold else FontWeight.Medium
-                ),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                contentDescription = contentDescription,
+                modifier = Modifier.size(19.dp)
             )
         }
     }
