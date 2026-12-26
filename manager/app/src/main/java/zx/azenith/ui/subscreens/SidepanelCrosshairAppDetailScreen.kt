@@ -90,11 +90,13 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import kotlin.math.roundToInt
+import zx.azenith.R
 import zx.azenith.ui.component.ExpressiveList
 import zx.azenith.ui.component.RegisterGamepadActions
 import zx.azenith.ui.component.ScaffoldContainerColor
@@ -235,7 +237,7 @@ fun SidepanelCrosshairAppDetailScreen(
                                 label = "CrosshairStatusLabel"
                             ) { active ->
                                 Text(
-                                    text = if (active) "Active" else "Off",
+                                    text = stringResource(if (active) R.string.common_active else R.string.common_off),
                                     style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                                     color = statusFg,
                                     modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp)
@@ -316,14 +318,14 @@ fun SidepanelCrosshairAppDetailScreen(
                         }
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "Enable Crosshair",
+                                text = stringResource(R.string.crosshair_enable_title),
                                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
                                 color = heroTitleColor,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
-                                text = "Show reticle overlay in $appLabel",
+                                text = stringResource(R.string.crosshair_enable_desc, appLabel),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = heroSubColor,
                                 maxLines = 2,
@@ -346,7 +348,7 @@ fun SidepanelCrosshairAppDetailScreen(
             }
 
             item {
-                CrosshairSectionLabel("Reticle Color")
+                CrosshairSectionLabel(stringResource(R.string.crosshair_reticle_color))
                 Surface(
                     shape = azShape(22.dp),
                     color = scheme.surfaceContainerLow,
@@ -408,7 +410,7 @@ fun SidepanelCrosshairAppDetailScreen(
             }
 
             item {
-                CrosshairSectionLabel("Layers & Style")
+                CrosshairSectionLabel(stringResource(R.string.crosshair_layers_style))
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -421,7 +423,7 @@ fun SidepanelCrosshairAppDetailScreen(
                     ) {
                         CrosshairLayerCard(
                             icon = Icons.Rounded.FiberManualRecord,
-                            title = "Center dot",
+                            title = stringResource(R.string.crosshair_layer_dot),
                             checked = ch.showDot,
                             enabled = ch.enabled,
                             onClick = { toggleLayer("showDot") },
@@ -429,7 +431,7 @@ fun SidepanelCrosshairAppDetailScreen(
                         )
                         CrosshairLayerCard(
                             icon = Icons.Rounded.Add,
-                            title = "Cross lines",
+                            title = stringResource(R.string.crosshair_layer_cross),
                             checked = ch.showCross,
                             enabled = ch.enabled,
                             onClick = { toggleLayer("showCross") },
@@ -442,7 +444,7 @@ fun SidepanelCrosshairAppDetailScreen(
                     ) {
                         CrosshairLayerCard(
                             icon = Icons.Rounded.RadioButtonUnchecked,
-                            title = "Circle ring",
+                            title = stringResource(R.string.crosshair_layer_circle),
                             checked = ch.showCircle,
                             enabled = ch.enabled,
                             onClick = { toggleLayer("showCircle") },
@@ -450,7 +452,7 @@ fun SidepanelCrosshairAppDetailScreen(
                         )
                         CrosshairLayerCard(
                             icon = Icons.Rounded.KeyboardArrowUp,
-                            title = "Angle chevron",
+                            title = stringResource(R.string.crosshair_layer_angle),
                             checked = ch.showAngle,
                             enabled = ch.enabled,
                             onClick = { toggleLayer("showAngle") },
@@ -459,8 +461,8 @@ fun SidepanelCrosshairAppDetailScreen(
                     }
                     CrosshairLayerCard(
                         icon = Icons.Rounded.CropSquare,
-                        title = "Reticle outline",
-                        subtitle = "Dark contrast border for bright scenes",
+                        title = stringResource(R.string.crosshair_layer_outline),
+                        subtitle = stringResource(R.string.crosshair_layer_outline_desc),
                         checked = ch.outline,
                         enabled = ch.enabled,
                         onClick = { updateCh { it.copy(outline = !it.outline) } },
@@ -477,7 +479,7 @@ fun SidepanelCrosshairAppDetailScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    CrosshairSectionLabel("Geometry")
+                    CrosshairSectionLabel(stringResource(R.string.crosshair_geometry))
                     AnimatedVisibility(
                         visible = ch.enabled && !isDefaultGeometry,
                         enter = fadeIn(tween(180)),
@@ -504,7 +506,7 @@ fun SidepanelCrosshairAppDetailScreen(
                                     modifier = Modifier.size(14.dp)
                                 )
                                 Text(
-                                    text = "Reset",
+                                    text = stringResource(R.string.common_reset),
                                     style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold)
                                 )
                             }
@@ -516,7 +518,7 @@ fun SidepanelCrosshairAppDetailScreen(
                     content = listOf(
                         {
                             CrosshairGeometrySliderItem(
-                                label = "Size",
+                                label = stringResource(R.string.crosshair_size),
                                 valueText = "${ch.size.roundToInt()}dp",
                                 value = ch.size,
                                 valueRange = 8f..56f,
@@ -527,7 +529,7 @@ fun SidepanelCrosshairAppDetailScreen(
                         },
                         {
                             CrosshairGeometrySliderItem(
-                                label = "Thickness",
+                                label = stringResource(R.string.crosshair_thickness),
                                 valueText = if (ch.thickness % 1f == 0f) "${ch.thickness.roundToInt()}dp" else "${ch.thickness}dp",
                                 value = ch.thickness,
                                 valueRange = 1f..8f,
@@ -542,7 +544,7 @@ fun SidepanelCrosshairAppDetailScreen(
                         },
                         {
                             CrosshairGeometrySliderItem(
-                                label = "Center Gap",
+                                label = stringResource(R.string.crosshair_center_gap),
                                 valueText = "${ch.gap.roundToInt()}dp",
                                 value = ch.gap,
                                 valueRange = 0f..28f,

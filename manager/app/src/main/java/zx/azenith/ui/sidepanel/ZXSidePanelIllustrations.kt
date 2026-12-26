@@ -67,11 +67,14 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import zx.azenith.R
 import zx.azenith.ui.livemonitor.SidePanelLiveMonitorState
 
 @Composable
@@ -746,7 +749,7 @@ fun TouchMacrosHeroIllustration(
                     .padding(horizontal = 14.dp, vertical = 12.dp)
             ) {
                 Text(
-                    text = "$macroCount saved",
+                    text = pluralStringResource(R.plurals.touchmacro_saved_count, macroCount, macroCount),
                     style = MaterialTheme.typography.labelSmall.copy(
                         fontWeight = FontWeight.Bold,
                         fontFeatureSettings = "tnum"
@@ -861,10 +864,10 @@ fun TouchMacroDetailHeroIllustration(
                 color = statusBg,
                 contentColor = statusFg
             ) {
-                val appText = when (enabledCount) {
-                    0 -> "No apps"
-                    1 -> "1 app"
-                    else -> "$enabledCount apps"
+                val appText = if (enabledCount == 0) {
+                    stringResource(R.string.touchmacro_no_apps)
+                } else {
+                    pluralStringResource(R.plurals.touchmacro_app_count, enabledCount, enabledCount)
                 }
                 Text(
                     text = appText,
@@ -880,8 +883,8 @@ fun TouchMacroDetailHeroIllustration(
                 color = scheme.surfaceContainerHigh.copy(alpha = 0.92f),
                 contentColor = scheme.onSurface
             ) {
-                val mode = if (item.loopMode) "Loop" else "Once"
-                val speedText = String.format(java.util.Locale.US, "%.2gx", item.speed)
+                val mode = stringResource(if (item.loopMode) R.string.touchmacro_mode_loop else R.string.touchmacro_mode_once)
+                val speedText = String.format(java.util.Locale.getDefault(), "%.2gx", item.speed)
                 Text(
                     text = "${item.sizeDp}dp · $speedText · $mode",
                     style = MaterialTheme.typography.labelSmall.copy(

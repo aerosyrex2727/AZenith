@@ -205,7 +205,7 @@ fun SidepanelLiveMonitorScreen(navController: NavController) {
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
             AboutTopAppBar(
-                title = "Live Monitor",
+                title = stringResource(R.string.livemonitor_title),
                 onBack = { navController.safePopBackStack() },
                 scrollBehavior = scrollBehavior
             )
@@ -284,14 +284,14 @@ fun SidepanelLiveMonitorScreen(navController: NavController) {
                         }
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "Enable Live Monitor",
+                                text = stringResource(R.string.livemonitor_enable_title),
                                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
                                 color = heroTitleColor,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
-                                text = "Global floating telemetry overlay for all apps",
+                                text = stringResource(R.string.livemonitor_enable_desc),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = heroSubColor,
                                 maxLines = 2,
@@ -316,7 +316,14 @@ fun SidepanelLiveMonitorScreen(navController: NavController) {
             item {
                 Spacer(Modifier.height(14.dp))
                 val tempKeys = remember { listOf("battery", "soc", "cpu", "gpu", "skin") }
-                val tempLabels = remember { listOf("Off", "Battery", "SoC", "CPU", "GPU", "Skin") }
+                val tempLabels = listOf(
+                    stringResource(R.string.common_off),
+                    stringResource(R.string.livemonitor_temp_battery),
+                    stringResource(R.string.livemonitor_temp_soc),
+                    stringResource(R.string.livemonitor_temp_cpu),
+                    stringResource(R.string.livemonitor_temp_gpu),
+                    stringResource(R.string.livemonitor_temp_skin)
+                )
                 val selectedTempIndex = if (!lm.showTemp) {
                     0
                 } else {
@@ -324,13 +331,13 @@ fun SidepanelLiveMonitorScreen(navController: NavController) {
                     if (idx >= 0) idx + 1 else 1
                 }
                 ExpressiveList(
-                    title = "Metrics",
+                    title = stringResource(R.string.livemonitor_metrics_title),
                     content = listOf(
                         {
                             ExpressiveDropdownItem(
                                 icon = Icons.Rounded.Thermostat,
-                                title = "Temperature",
-                                summary = "Thermal sensor reading in °C, or Off",
+                                title = stringResource(R.string.livemonitor_temp_title),
+                                summary = stringResource(R.string.livemonitor_temp_desc),
                                 items = tempLabels,
                                 enabled = lm.enabled,
                                 selectedIndex = selectedTempIndex,
@@ -351,8 +358,8 @@ fun SidepanelLiveMonitorScreen(navController: NavController) {
                         {
                             ExpressiveSwitchItem(
                                 icon = Icons.Rounded.Memory,
-                                title = "CPU Load",
-                                summary = "Aggregate CPU utilization",
+                                title = stringResource(R.string.livemonitor_cpu_load_title),
+                                summary = stringResource(R.string.livemonitor_cpu_load_desc),
                                 checked = lm.showCpu,
                                 enabled = lm.enabled,
                                 onCheckedChange = { v -> updateLm { it.copy(showCpu = v) } }
@@ -361,8 +368,8 @@ fun SidepanelLiveMonitorScreen(navController: NavController) {
                         {
                             ExpressiveSwitchItem(
                                 icon = Icons.Rounded.Memory,
-                                title = "GPU Load",
-                                summary = "GPU busy percentage",
+                                title = stringResource(R.string.livemonitor_gpu_load_title),
+                                summary = stringResource(R.string.livemonitor_gpu_load_desc),
                                 checked = lm.showGpu,
                                 enabled = lm.enabled,
                                 onCheckedChange = { v -> updateLm { it.copy(showGpu = v) } }
@@ -371,8 +378,8 @@ fun SidepanelLiveMonitorScreen(navController: NavController) {
                         {
                             ExpressiveSwitchItem(
                                 icon = Icons.Rounded.NetworkPing,
-                                title = "Network Ping",
-                                summary = "Latency in milliseconds",
+                                title = stringResource(R.string.livemonitor_ping_title),
+                                summary = stringResource(R.string.livemonitor_ping_desc),
                                 checked = lm.showPing,
                                 enabled = lm.enabled,
                                 onCheckedChange = { v -> updateLm { it.copy(showPing = v) } }
@@ -381,8 +388,8 @@ fun SidepanelLiveMonitorScreen(navController: NavController) {
                         {
                             ExpressiveSwitchItem(
                                 icon = Icons.Rounded.BatteryChargingFull,
-                                title = "Battery Level",
-                                summary = "Battery percentage indicator",
+                                title = stringResource(R.string.livemonitor_battery_title),
+                                summary = stringResource(R.string.livemonitor_battery_desc),
                                 checked = lm.showBattery,
                                 enabled = lm.enabled,
                                 onCheckedChange = { v -> updateLm { it.copy(showBattery = v) } }
@@ -391,8 +398,8 @@ fun SidepanelLiveMonitorScreen(navController: NavController) {
                         {
                             ExpressiveSwitchItem(
                                 icon = Icons.Rounded.Speed,
-                                title = "Active Profile",
-                                summary = "Show active performance profile",
+                                title = stringResource(R.string.livemonitor_profile_title),
+                                summary = stringResource(R.string.livemonitor_profile_desc),
                                 checked = lm.showProfile,
                                 enabled = lm.enabled,
                                 onCheckedChange = { v -> updateLm { it.copy(showProfile = v) } }
@@ -410,8 +417,11 @@ fun SidepanelLiveMonitorScreen(navController: NavController) {
                     label = "MgrLiveMonitorAlpha"
                 )
                 val scheme = MaterialTheme.colorScheme
+                val layoutDefault = stringResource(R.string.livemonitor_layout_default)
+                val layoutMinimal = stringResource(R.string.livemonitor_layout_minimal)
+                val layoutStacked = stringResource(R.string.livemonitor_layout_stacked)
                 ExpressiveList(
-                    title = "Appearance",
+                    title = stringResource(R.string.livemonitor_appearance_title),
                     content = listOf(
                         {
                             Column(
@@ -421,7 +431,7 @@ fun SidepanelLiveMonitorScreen(navController: NavController) {
                                     .padding(horizontal = 16.dp, vertical = 12.dp)
                             ) {
                                 Text(
-                                    text = "Layout Style",
+                                    text = stringResource(R.string.livemonitor_layout_style),
                                     style = MaterialTheme.typography.titleMedium,
                                     color = scheme.onSurface
                                 )
@@ -431,9 +441,9 @@ fun SidepanelLiveMonitorScreen(navController: NavController) {
                                     selected = lm.layoutStyle,
                                     label = {
                                         when (it) {
-                                            "minimal" -> "Minimal"
-                                            "stacked" -> "Stacked"
-                                            else -> "Default"
+                                            "minimal" -> layoutMinimal
+                                            "stacked" -> layoutStacked
+                                            else -> layoutDefault
                                         }
                                     },
                                     onSelect = { style -> updateLm { it.copy(layoutStyle = style) } },
@@ -455,7 +465,7 @@ fun SidepanelLiveMonitorScreen(navController: NavController) {
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Text(
-                                        text = "Opacity",
+                                        text = stringResource(R.string.livemonitor_opacity),
                                         style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
                                         color = scheme.onSurface
                                     )
@@ -497,7 +507,7 @@ fun SidepanelLiveMonitorScreen(navController: NavController) {
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Text(
-                                        text = "Scale",
+                                        text = stringResource(R.string.livemonitor_scale),
                                         style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
                                         color = scheme.onSurface
                                     )
@@ -532,7 +542,7 @@ fun SidepanelLiveMonitorScreen(navController: NavController) {
             item {
                 Spacer(Modifier.height(14.dp))
                 ExpressiveList(
-                    title = "Configuration",
+                    title = stringResource(R.string.livemonitor_configuration_title),
                     content = listOf(
                         {
                             ExpressiveListItem(
@@ -541,18 +551,18 @@ fun SidepanelLiveMonitorScreen(navController: NavController) {
                                 leadingContent = {
                                     LeadingIcon(
                                         icon = Icons.Rounded.RestartAlt,
-                                        contentDescription = "Reset Configuration",
+                                        contentDescription = stringResource(R.string.livemonitor_reset_title),
                                         contentColor = if (lm.enabled) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 },
                                 headlineContent = {
                                     Text(
-                                        text = "Reset Configuration",
+                                        text = stringResource(R.string.livemonitor_reset_title),
                                         color = if (lm.enabled) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 },
                                 supportingContent = {
-                                    Text("Restore Live Monitor metrics and layout to default")
+                                    Text(stringResource(R.string.livemonitor_reset_desc))
                                 }
                             )
                         }
@@ -644,7 +654,7 @@ fun SidepanelColorSchemeAppsScreen(navController: NavController) {
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
             AboutTopAppBar(
-                title = "Per-App Color Scheme",
+                title = stringResource(R.string.colorscheme_per_app_title),
                 onBack = { navController.safePopBackStack() },
                 scrollBehavior = scrollBehavior
             )
@@ -686,12 +696,12 @@ fun SidepanelColorSchemeAppsScreen(navController: NavController) {
                                 modifier = Modifier.size(32.dp)
                             )
                             Text(
-                                text = "No enabled apps in App List",
+                                text = stringResource(R.string.sidepanel_no_enabled_apps_title),
                                 style = MaterialTheme.typography.titleMedium,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = "Enable apps in App List first to configure Per-App Color Scheme here.",
+                                text = stringResource(R.string.colorscheme_empty_desc),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -701,7 +711,7 @@ fun SidepanelColorSchemeAppsScreen(navController: NavController) {
             } else {
                 item {
                     ExpressiveList(
-                        title = "Enabled Apps",
+                        title = stringResource(R.string.sidepanel_enabled_apps),
                         content = items.map { entry ->
                             {
                                 ExpressiveListItem(
@@ -824,7 +834,7 @@ fun SidepanelCrosshairAppsScreen(navController: NavController) {
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
             AboutTopAppBar(
-                title = "Crosshair",
+                title = stringResource(R.string.crosshair_title),
                 onBack = { navController.safePopBackStack() },
                 scrollBehavior = scrollBehavior
             )
@@ -866,12 +876,12 @@ fun SidepanelCrosshairAppsScreen(navController: NavController) {
                                 modifier = Modifier.size(32.dp)
                             )
                             Text(
-                                text = "No enabled apps in App List",
+                                text = stringResource(R.string.sidepanel_no_enabled_apps_title),
                                 style = MaterialTheme.typography.titleMedium,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = "Enable apps in App List first to configure Crosshair here.",
+                                text = stringResource(R.string.crosshair_empty_desc),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -881,7 +891,7 @@ fun SidepanelCrosshairAppsScreen(navController: NavController) {
             } else {
                 item {
                     ExpressiveList(
-                        title = "Enabled Apps",
+                        title = stringResource(R.string.sidepanel_enabled_apps),
                         content = items.map { entry ->
                             {
                                 ExpressiveListItem(

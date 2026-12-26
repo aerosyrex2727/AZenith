@@ -76,6 +76,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -84,6 +85,7 @@ import java.util.Locale
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import zx.azenith.R
 import zx.azenith.ui.component.AZenithDialog
 import zx.azenith.ui.component.AZenithSheet
 import zx.azenith.ui.component.DialogSpec
@@ -157,10 +159,18 @@ fun SidepanelTouchMacroDetailScreen(
         if (uri != null) {
             ZXSidePanelConfigStore.exportTouchMacroToUri(context, current, uri)
                 .onSuccess {
-                    Toast.makeText(context, "Saved ${current.name}", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(
+                        context,
+                        context.getString(R.string.touchmacro_saved_toast, current.name),
+                        Toast.LENGTH_SHORT
+                    ).show()
                 }
                 .onFailure { err ->
-                    Toast.makeText(context, err.message ?: "Save failed", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(
+                        context,
+                        err.message ?: context.getString(R.string.touchmacro_save_failed_toast),
+                        Toast.LENGTH_SHORT
+                    ).show()
                 }
         }
     }
@@ -187,9 +197,9 @@ fun SidepanelTouchMacroDetailScreen(
         val detailItems: LazyListScope.() -> Unit = {
             item {
                 val sec = current.durationMs / 1000.0
-                val mode = if (current.loopMode) "Loop" else "Once"
+                val mode = stringResource(if (current.loopMode) R.string.touchmacro_mode_loop else R.string.touchmacro_mode_once)
                 ExpressiveList(
-                    title = "Macro Configuration",
+                    title = stringResource(R.string.touchmacro_config_section),
                     content = listOf(
                         {
                             ExpressiveListItem(
@@ -200,11 +210,11 @@ fun SidepanelTouchMacroDetailScreen(
                                 leadingContent = {
                                     LeadingIcon(
                                         icon = Icons.Rounded.Edit,
-                                        contentDescription = "Rename",
+                                        contentDescription = stringResource(R.string.cd_rename),
                                         contentColor = MaterialTheme.colorScheme.primary
                                     )
                                 },
-                                headlineContent = { Text("Rename Macro") },
+                                headlineContent = { Text(stringResource(R.string.touchmacro_rename_title)) },
                                 supportingContent = {
                                     Text(
                                         String.format(
@@ -238,7 +248,7 @@ fun SidepanelTouchMacroDetailScreen(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Text(
-                                        text = "Overlay Size",
+                                        text = stringResource(R.string.touchmacro_overlay_size),
                                         style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold)
                                     )
                                     Surface(
@@ -279,7 +289,7 @@ fun SidepanelTouchMacroDetailScreen(
                 val appRows: List<@Composable () -> Unit> = if (applistApps.isEmpty()) {
                     listOf {
                         Text(
-                            text = "Enable apps in App List to bind this macro per app.",
+                            text = stringResource(R.string.touchmacro_enabled_apps_empty),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)
@@ -318,7 +328,10 @@ fun SidepanelTouchMacroDetailScreen(
                                 },
                                 supportingContent = {
                                     Text(
-                                        text = if (checked) "Overlay enabled in this app" else "Hidden in this app",
+                                        text = stringResource(
+                                            if (checked) R.string.touchmacro_app_enabled_desc
+                                            else R.string.touchmacro_app_hidden_desc
+                                        ),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = if (checked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -341,14 +354,14 @@ fun SidepanelTouchMacroDetailScreen(
                     }
                 }
                 ExpressiveList(
-                    title = "Enabled Apps",
+                    title = stringResource(R.string.touchmacro_enabled_apps_section),
                     content = appRows
                 )
             }
 
             item {
                 ExpressiveList(
-                    title = "Export & Manage",
+                    title = stringResource(R.string.touchmacro_export_section),
                     content = listOf(
                         {
                             ExpressiveListItem(
@@ -356,12 +369,12 @@ fun SidepanelTouchMacroDetailScreen(
                                 leadingContent = {
                                     LeadingIcon(
                                         icon = Icons.Rounded.Share,
-                                        contentDescription = "Export Macro",
+                                        contentDescription = stringResource(R.string.cd_export_macro),
                                         contentColor = MaterialTheme.colorScheme.primary
                                     )
                                 },
-                                headlineContent = { Text("Export Macro") },
-                                supportingContent = { Text("Save to folder or share config file") },
+                                headlineContent = { Text(stringResource(R.string.touchmacro_export_title)) },
+                                supportingContent = { Text(stringResource(R.string.touchmacro_export_desc)) },
                                 trailingContent = {
                                     Icon(
                                         imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,

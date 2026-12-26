@@ -78,6 +78,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
@@ -88,6 +89,7 @@ import java.util.Locale
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlin.math.roundToInt
+import zx.azenith.R
 
 @Composable
 fun TouchRecordSubscreen(
@@ -160,19 +162,21 @@ fun TouchRecordSubscreen(
                         }
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "New Touch Macro",
+                                text = stringResource(R.string.touchmacro_new_title),
                                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                                 color = scheme.onSurface,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
-                                text = when (state.touchRecPhase) {
-                                    TouchRecPhase.STANDBY -> "Standby — waiting for first touch"
-                                    TouchRecPhase.RECORDING -> "Recording gameplay touches..."
-                                    TouchRecPhase.REVIEW -> "Review pending recording on screen"
-                                    TouchRecPhase.IDLE -> "Starts on your first touch"
-                                },
+                                text = stringResource(
+                                    when (state.touchRecPhase) {
+                                        TouchRecPhase.STANDBY -> R.string.touchmacro_status_standby
+                                        TouchRecPhase.RECORDING -> R.string.touchmacro_status_recording
+                                        TouchRecPhase.REVIEW -> R.string.touchmacro_status_review
+                                        TouchRecPhase.IDLE -> R.string.touchmacro_status_idle
+                                    }
+                                ),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = scheme.onSurfaceVariant,
                                 maxLines = 2,
@@ -210,11 +214,13 @@ fun TouchRecordSubscreen(
                                     .background(if (isBusy) scheme.onError else scheme.errorContainer)
                             )
                             Text(
-                                text = when (state.touchRecPhase) {
-                                    TouchRecPhase.IDLE -> "Record"
-                                    TouchRecPhase.REVIEW -> "Cancel"
-                                    else -> "Stop"
-                                },
+                                text = stringResource(
+                                    when (state.touchRecPhase) {
+                                        TouchRecPhase.IDLE -> R.string.common_record
+                                        TouchRecPhase.REVIEW -> R.string.common_cancel
+                                        else -> R.string.common_stop
+                                    }
+                                ),
                                 style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold)
                             )
                         }
@@ -240,7 +246,7 @@ fun TouchRecordSubscreen(
                             modifier = Modifier.size(15.dp)
                         )
                         Text(
-                            text = "For single-player & utility use. Avoid in competitive online games with anti-cheat.",
+                            text = stringResource(R.string.touchmacro_disclaimer),
                             style = MaterialTheme.typography.labelSmall,
                             color = scheme.onSurfaceVariant,
                             lineHeight = 14.sp
@@ -277,13 +283,13 @@ fun TouchRecordSubscreen(
                         )
                     }
                     Text(
-                        text = "No touch macros yet",
+                        text = stringResource(R.string.touchmacro_empty_title),
                         style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
                         color = scheme.onSurface,
                         textAlign = TextAlign.Center
                     )
                     Text(
-                        text = "Tap Record, perform your touches, then tap Save on the top bar.",
+                        text = stringResource(R.string.touchmacro_empty_desc),
                         style = MaterialTheme.typography.bodySmall,
                         color = scheme.onSurfaceVariant,
                         textAlign = TextAlign.Center
@@ -329,7 +335,7 @@ fun TouchRecordSubscreen(
                                 }
                                 Column(modifier = Modifier.weight(1f)) {
                                     val durText = formatTouchDuration(rec.durationMs)
-                                    val modeText = if (rec.loopMode) "Loop" else "Once"
+                                    val modeText = stringResource(if (rec.loopMode) R.string.touchmacro_mode_loop else R.string.touchmacro_mode_once)
                                     Text(
                                         text = rec.name,
                                         style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
@@ -792,7 +798,7 @@ fun TouchRecordFloatingPill(
                     when (currentPhase) {
                         TouchRecPhase.STANDBY -> {
                             Text(
-                                text = "Tap to record",
+                                text = stringResource(R.string.touchmacro_tap_to_record),
                                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
                                 color = scheme.onSurface,
                                 maxLines = 1,
@@ -810,7 +816,7 @@ fun TouchRecordFloatingPill(
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
                                         imageVector = ZXSidePanelIcons.get("close"),
-                                        contentDescription = "Cancel",
+                                        contentDescription = stringResource(R.string.cd_cancel),
                                         modifier = Modifier.size(13.dp)
                                     )
                                 }
@@ -840,7 +846,7 @@ fun TouchRecordFloatingPill(
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
                                         imageVector = ZXSidePanelIcons.get("stop"),
-                                        contentDescription = "Stop",
+                                        contentDescription = stringResource(R.string.cd_stop),
                                         modifier = Modifier.size(12.dp)
                                     )
                                 }
@@ -887,7 +893,7 @@ fun TouchRecordFloatingPill(
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
                                         imageVector = ZXSidePanelIcons.get("restart_alt"),
-                                        contentDescription = "Retry",
+                                        contentDescription = stringResource(R.string.cd_retry),
                                         modifier = Modifier.size(13.dp)
                                     )
                                 }
@@ -906,7 +912,7 @@ fun TouchRecordFloatingPill(
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Text(
-                                        text = "Save",
+                                        text = stringResource(R.string.common_save),
                                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                                         maxLines = 1,
                                         softWrap = false
