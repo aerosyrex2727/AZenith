@@ -24,6 +24,7 @@ import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -81,6 +82,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -605,16 +607,24 @@ fun SidepanelColorSchemeAppsScreen(navController: NavController) {
                                         )
                                     },
                                     supportingContent = {
-                                        LabelText(
-                                            text = stringResource(
-                                                if (entry.isActive) R.string.status_active else R.string.status_inactive
-                                            ),
-                                            color = if (entry.isActive) {
-                                                MaterialTheme.colorScheme.primary
-                                            } else {
-                                                MaterialTheme.colorScheme.onSurfaceVariant
+                                        if (entry.isActive) {
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                                modifier = Modifier.padding(top = 2.dp)
+                                            ) {
+                                                LabelText(
+                                                    text = entry.filterLabel,
+                                                    color = MaterialTheme.colorScheme.primary
+                                                )
+                                                ColorPresetMiniDots(entry.filterLabel)
                                             }
-                                        )
+                                        } else {
+                                            LabelText(
+                                                text = stringResource(R.string.status_inactive),
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
                                     },
                                     trailingContent = {
                                         Icon(
@@ -628,6 +638,35 @@ fun SidepanelColorSchemeAppsScreen(navController: NavController) {
                     )
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun ColorPresetMiniDots(filterLabel: String) {
+    val dots = when (filterLabel.lowercase(Locale.US)) {
+        "vivid" -> listOf(Color(0xFFFF5252), Color(0xFF4CAF50), Color(0xFF29B6F6))
+        "warm" -> listOf(Color(0xFFFF8A65), Color(0xFFFFCA28), Color(0xFF90CAF9))
+        "cool" -> listOf(Color(0xFFE57373), Color(0xFF4DD0E1), Color(0xFF42A5F5))
+        "amoled" -> listOf(Color(0xFFEC407A), Color(0xFF66BB6A), Color(0xFF5C6BC0))
+        "custom" -> listOf(
+            MaterialTheme.colorScheme.primary,
+            MaterialTheme.colorScheme.secondary,
+            MaterialTheme.colorScheme.tertiary
+        )
+        else -> listOf(Color(0xFFEF5350), Color(0xFF66BB6A), Color(0xFF42A5F5))
+    }
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(3.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        dots.forEach { dot ->
+            Box(
+                modifier = Modifier
+                    .size(7.dp)
+                    .clip(CircleShape)
+                    .background(dot)
+            )
         }
     }
 }
@@ -748,16 +787,44 @@ fun SidepanelCrosshairAppsScreen(navController: NavController) {
                                         )
                                     },
                                     supportingContent = {
-                                        LabelText(
-                                            text = stringResource(
-                                                if (entry.isActive) R.string.status_active else R.string.status_inactive
-                                            ),
-                                            color = if (entry.isActive) {
-                                                MaterialTheme.colorScheme.primary
-                                            } else {
-                                                MaterialTheme.colorScheme.onSurfaceVariant
+                                        if (entry.isActive) {
+                                            val parts = entry.summary.split("•").map { it.trim() }
+                                            val sizeLabel = parts.getOrNull(1)
+                                            val hex = parts.getOrNull(2)
+                                            val dotColor = remember(hex) {
+                                                runCatching {
+                                                    if (!hex.isNullOrBlank()) Color(android.graphics.Color.parseColor(hex))
+                                                    else null
+                                                }.getOrNull()
                                             }
-                                        )
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                                modifier = Modifier.padding(top = 2.dp)
+                                            ) {
+                                                if (dotColor != null) {
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .size(8.dp)
+                                                            .clip(CircleShape)
+                                                            .background(dotColor)
+                                                    )
+                                                }
+                                                LabelText(
+                                                    text = if (!sizeLabel.isNullOrBlank()) {
+                                                        "${stringResource(R.string.status_active)} · $sizeLabel"
+                                                    } else {
+                                                        stringResource(R.string.status_active)
+                                                    },
+                                                    color = MaterialTheme.colorScheme.primary
+                                                )
+                                            }
+                                        } else {
+                                            LabelText(
+                                                text = stringResource(R.string.status_inactive),
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
                                     },
                                     trailingContent = {
                                         Icon(
