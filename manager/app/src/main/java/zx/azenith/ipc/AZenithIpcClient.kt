@@ -78,12 +78,14 @@ object AZenithIpcClient {
     private const val TX_SEND_SCREENREC_CMD = IBinder.FIRST_CALL_TRANSACTION + 6
     private const val TX_RELOAD_CONFIG = IBinder.FIRST_CALL_TRANSACTION + 7
     private const val TX_RELOAD_APPLIST = IBinder.FIRST_CALL_TRANSACTION + 8
+    private const val TX_SET_SESSION_BYPASS = IBinder.FIRST_CALL_TRANSACTION + 9
 
     private const val CB_ON_SNAPSHOT = IBinder.FIRST_CALL_TRANSACTION
     private const val CB_ON_PROFILE_CHANGED = IBinder.FIRST_CALL_TRANSACTION + 1
     private const val CB_ON_AUTO_MODE_CHANGED = IBinder.FIRST_CALL_TRANSACTION + 2
     private const val CB_ON_RECORD_STATE_CHANGED = IBinder.FIRST_CALL_TRANSACTION + 3
     private const val CB_ON_SCREENREC_STATE_CHANGED = IBinder.FIRST_CALL_TRANSACTION + 4
+    private const val CB_ON_BYPASS_STATE_CHANGED = IBinder.FIRST_CALL_TRANSACTION + 5
 
     // --- Service 2: sysdaemon (azenith.sysdaemon) ---
     private const val SYS_SERVICE = "azenith.sysdaemon"
@@ -140,6 +142,9 @@ object AZenithIpcClient {
     private val _screenRecState = MutableStateFlow("idle")
     val screenRecState: StateFlow<String> = _screenRecState.asStateFlow()
 
+    private val _bypassActive = MutableStateFlow<Boolean?>(null)
+    val bypassActive: StateFlow<Boolean?> = _bypassActive.asStateFlow()
+
     // Owned by sysdaemon (azenith.sysdaemon)
     private val _gameInfo = MutableStateFlow(DaemonGameInfo())
     val gameInfo: StateFlow<DaemonGameInfo> = _gameInfo.asStateFlow()
@@ -191,6 +196,11 @@ object AZenithIpcClient {
                 CB_ON_SCREENREC_STATE_CHANGED -> {
                     data.enforceInterface(DAEMON_CB_DESCRIPTOR)
                     _screenRecState.value = data.readString()?.ifBlank { "idle" } ?: "idle"
+                    return true
+                }
+                CB_ON_BYPASS_STATE_CHANGED -> {
+                    data.enforceInterface(DAEMON_CB_DESCRIPTOR)
+                    _bypassActive.value = data.readInt() != 0
                     return true
                 }
                 else -> return super.onTransact(code, data, reply, flags)
@@ -334,6 +344,36 @@ object AZenithIpcClient {
 
     fun reloadApplist(): Boolean =
         transactDaemonBool(TX_RELOAD_APPLIST) {}
+
+    /**
+     * Set temporary session-only standby charge override on `archdaemon`
+     * without modifying global `config.json` or per-app `applist.json`.
+     */
+    fun setSessionBypass(enabled: Boolean): Boolean {
+        val binder = daemonBinder ?: return false
+        val data = Parcel.obtain()
+        val reply = Parcel.obtain()
+        return try {
+            data.writeInterfaceToken(DAEMON_DESCRIPTOR)
+            data.writeInt(if (enabled) 1 else 0)
+            if (!binder.transact(TX_SET_SESSION_BYPASS, data, reply, 0)) {
+                return false
+            }
+            reply.readException()
+            reply.readInt() != 0
+        } catch (e: android.os.DeadObjectException) {
+            Log.w(TAG, "$DAEMON_SERVICE setSessionBypass($enabled) dead binder: ${e.message}")
+            handleDaemonDisconnected()
+            scheduleDaemonReconnect()
+            false
+        } catch (t: Throwable) {
+            Log.d(TAG, "$DAEMON_SERVICE setSessionBypass($enabled) unavailable: ${t.message}")
+            false
+        } finally {
+            data.recycle()
+            reply.recycle()
+        }
+    }
 
     private fun transactDaemonBool(code: Int, writeArgs: (Parcel) -> Unit): Boolean {
         val binder = daemonBinder ?: return false
