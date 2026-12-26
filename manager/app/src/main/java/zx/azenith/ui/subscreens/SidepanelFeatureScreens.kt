@@ -24,7 +24,11 @@ import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -47,6 +51,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.BatteryChargingFull
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.FileUpload
 import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.MonitorHeart
@@ -66,6 +72,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
@@ -224,19 +232,85 @@ fun SidepanelLiveMonitorScreen(navController: NavController) {
             }
 
             item {
-                ExpressiveList(
-                    content = listOf(
-                        {
-                            ExpressiveSwitchItem(
-                                icon = Icons.Rounded.MonitorHeart,
-                                title = "Enable Live Monitor",
-                                summary = "Global floating telemetry overlay for all apps",
-                                checked = lm.enabled,
-                                onCheckedChange = { checked -> updateLm { it.copy(enabled = checked) } }
+                val scheme = MaterialTheme.colorScheme
+                val heroBg by animateColorAsState(
+                    targetValue = if (lm.enabled) scheme.primaryContainer else scheme.surfaceContainerLow,
+                    animationSpec = tween(220),
+                    label = "LmHeroBg"
+                )
+                val heroTitleColor by animateColorAsState(
+                    targetValue = if (lm.enabled) scheme.onPrimaryContainer else scheme.onSurface,
+                    animationSpec = tween(220),
+                    label = "LmHeroTitle"
+                )
+                val heroSubColor by animateColorAsState(
+                    targetValue = if (lm.enabled) scheme.onPrimaryContainer.copy(alpha = 0.78f) else scheme.onSurfaceVariant,
+                    animationSpec = tween(220),
+                    label = "LmHeroSub"
+                )
+                val iconBg by animateColorAsState(
+                    targetValue = if (lm.enabled) scheme.primary.copy(alpha = 0.16f) else scheme.surfaceContainerHigh,
+                    animationSpec = tween(220),
+                    label = "LmHeroIconBg"
+                )
+                Surface(
+                    shape = RoundedCornerShape(22.dp),
+                    color = heroBg,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(22.dp))
+                        .clickable { updateLm { it.copy(enabled = !it.enabled) } }
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = iconBg,
+                            modifier = Modifier.size(42.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Rounded.MonitorHeart,
+                                    contentDescription = null,
+                                    tint = heroTitleColor,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                            }
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Enable Live Monitor",
+                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                                color = heroTitleColor,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = "Global floating telemetry overlay for all apps",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = heroSubColor,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
-                    )
-                )
+                        Switch(
+                            checked = lm.enabled,
+                            onCheckedChange = { checked -> updateLm { it.copy(enabled = checked) } },
+                            thumbContent = {
+                                Icon(
+                                    imageVector = if (lm.enabled) Icons.Rounded.Check else Icons.Rounded.Close,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(SwitchDefaults.IconSize)
+                                )
+                            }
+                        )
+                    }
+                }
             }
 
             item {
@@ -330,6 +404,12 @@ fun SidepanelLiveMonitorScreen(navController: NavController) {
 
             item {
                 Spacer(Modifier.height(14.dp))
+                val lmAlpha by animateFloatAsState(
+                    targetValue = if (lm.enabled) 1f else 0.45f,
+                    animationSpec = tween(240),
+                    label = "MgrLiveMonitorAlpha"
+                )
+                val scheme = MaterialTheme.colorScheme
                 ExpressiveList(
                     title = "Appearance",
                     content = listOf(
@@ -337,13 +417,13 @@ fun SidepanelLiveMonitorScreen(navController: NavController) {
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .alpha(if (lm.enabled) 1f else 0.45f)
+                                    .alpha(lmAlpha)
                                     .padding(horizontal = 16.dp, vertical = 12.dp)
                             ) {
                                 Text(
                                     text = "Layout Style",
                                     style = MaterialTheme.typography.titleMedium,
-                                    color = MaterialTheme.colorScheme.onSurface
+                                    color = scheme.onSurface
                                 )
                                 Spacer(Modifier.height(10.dp))
                                 ConnectedToggleRow(
@@ -365,20 +445,34 @@ fun SidepanelLiveMonitorScreen(navController: NavController) {
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .alpha(if (lm.enabled) 1f else 0.45f)
+                                    .alpha(lmAlpha)
                                     .padding(horizontal = 16.dp, vertical = 12.dp),
-                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Text("Opacity", style = MaterialTheme.typography.titleSmall)
                                     Text(
-                                        "${lm.opacity}%",
-                                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                                        color = MaterialTheme.colorScheme.primary
+                                        text = "Opacity",
+                                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                                        color = scheme.onSurface
                                     )
+                                    Surface(
+                                        shape = RoundedCornerShape(10.dp),
+                                        color = scheme.surfaceContainerHigh
+                                    ) {
+                                        Text(
+                                            text = "${lm.opacity}%",
+                                            style = MaterialTheme.typography.labelMedium.copy(
+                                                fontWeight = FontWeight.Bold,
+                                                fontFeatureSettings = "tnum"
+                                            ),
+                                            color = scheme.primary,
+                                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
+                                        )
+                                    }
                                 }
                                 ZenithSlider(
                                     value = lm.opacity.toFloat(),
@@ -387,16 +481,40 @@ fun SidepanelLiveMonitorScreen(navController: NavController) {
                                     valueRange = 40f..100f,
                                     enabled = lm.enabled
                                 )
+                            }
+                        },
+                        {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .alpha(lmAlpha)
+                                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Text("Scale", style = MaterialTheme.typography.titleSmall)
                                     Text(
-                                        "${lm.scalePercent}%",
-                                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                                        color = MaterialTheme.colorScheme.primary
+                                        text = "Scale",
+                                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                                        color = scheme.onSurface
                                     )
+                                    Surface(
+                                        shape = RoundedCornerShape(10.dp),
+                                        color = scheme.surfaceContainerHigh
+                                    ) {
+                                        Text(
+                                            text = "${lm.scalePercent}%",
+                                            style = MaterialTheme.typography.labelMedium.copy(
+                                                fontWeight = FontWeight.Bold,
+                                                fontFeatureSettings = "tnum"
+                                            ),
+                                            color = scheme.primary,
+                                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
+                                        )
+                                    }
                                 }
                                 ZenithSlider(
                                     value = lm.scalePercent.toFloat(),

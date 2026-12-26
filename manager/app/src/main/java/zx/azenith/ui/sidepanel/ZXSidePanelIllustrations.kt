@@ -33,6 +33,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
@@ -40,6 +41,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -81,7 +83,6 @@ private fun DottedIllustrationFrame(
     Surface(
         shape = RoundedCornerShape(24.dp),
         color = scheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.35f)),
         modifier = modifier
             .fillMaxWidth()
             .height(height)
@@ -708,20 +709,21 @@ fun TouchMacrosHeroIllustration(
             drawCircle(color = primary.copy(alpha = 0.65f), radius = 22.dp.toPx(), center = end, style = Stroke(2.dp.toPx()))
         }
 
-        // Floating circular macro trigger badge on right
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(end = 58.dp, top = 12.dp),
-            contentAlignment = Alignment.CenterEnd
-        ) {
+        // Floating circular macro trigger badge aligned with target ripple (w * 0.68f, h * 0.56f)
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+            val badgeSize = 40.dp
             Surface(
                 shape = CircleShape,
                 color = scheme.primaryContainer,
                 contentColor = scheme.onPrimaryContainer,
                 shadowElevation = 6.dp,
                 border = BorderStroke(1.5.dp, scheme.primary.copy(alpha = 0.7f)),
-                modifier = Modifier.size(40.dp)
+                modifier = Modifier
+                    .offset(
+                        x = maxWidth * 0.68f - badgeSize / 2,
+                        y = maxHeight * 0.56f - badgeSize / 2
+                    )
+                    .size(badgeSize)
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Text(
@@ -806,13 +808,8 @@ fun TouchMacroDetailHeroIllustration(
             drawCircle(color = primary.copy(alpha = 0.55f * animatedAlpha), radius = badgeRadius + 4.dp.toPx(), center = end, style = Stroke(2.dp.toPx()))
         }
 
-        // Dynamic floating macro trigger badge
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(end = 56.dp, top = 8.dp),
-            contentAlignment = Alignment.CenterEnd
-        ) {
+        // Dynamic floating macro trigger badge aligned with target ripple (w * 0.68f, h * 0.54f)
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
             val badgeFontSp = (animatedBadgeSize.value * 0.31f).coerceIn(11f, 19f).sp
             Surface(
                 shape = CircleShape,
@@ -821,6 +818,10 @@ fun TouchMacroDetailHeroIllustration(
                 shadowElevation = 6.dp,
                 border = BorderStroke(1.5.dp, scheme.primary.copy(alpha = 0.7f)),
                 modifier = Modifier
+                    .offset(
+                        x = maxWidth * 0.68f - animatedBadgeSize / 2,
+                        y = maxHeight * 0.54f - animatedBadgeSize / 2
+                    )
                     .size(animatedBadgeSize)
                     .alpha(animatedAlpha)
             ) {
