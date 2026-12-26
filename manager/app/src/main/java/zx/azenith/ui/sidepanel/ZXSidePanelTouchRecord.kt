@@ -719,18 +719,6 @@ fun TouchRecordFloatingPill(
     }
     val timerText = String.format(Locale.US, "%02d:%02d", elapsedSec / 60, elapsedSec % 60)
 
-    val enterScale = remember { Animatable(0.86f) }
-    val enterAlpha = remember { Animatable(0f) }
-    LaunchedEffect(Unit) {
-        enterAlpha.animateTo(1f, tween(150))
-    }
-    LaunchedEffect(Unit) {
-        enterScale.animateTo(
-            1f,
-            animationSpec = spring(dampingRatio = 0.78f, stiffness = 480f)
-        )
-    }
-
     val dotColor by animateColorAsState(
         targetValue = when (phase) {
             TouchRecPhase.RECORDING -> scheme.error
@@ -763,16 +751,8 @@ fun TouchRecordFloatingPill(
 
     Surface(
         shape = CircleShape,
-        color = scheme.surfaceContainerHigh.copy(alpha = 0.92f),
-        contentColor = scheme.onSurface,
-        shadowElevation = 4.dp,
-        modifier = Modifier
-            .graphicsLayer {
-                scaleX = enterScale.value
-                scaleY = enterScale.value
-                alpha = enterAlpha.value
-            }
-            .animateContentSize(animationSpec = spring(dampingRatio = 0.85f, stiffness = 460f))
+        color = scheme.surfaceContainerHigh.copy(alpha = 0.94f),
+        contentColor = scheme.onSurface
     ) {
         Row(
             modifier = Modifier.padding(start = 9.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
@@ -796,8 +776,9 @@ fun TouchRecordFloatingPill(
             AnimatedContent(
                 targetState = phase,
                 transitionSpec = {
-                    (fadeIn(tween(160)) + scaleIn(initialScale = 0.92f, animationSpec = tween(160))) togetherWith
-                        (fadeOut(tween(110)) + scaleOut(targetScale = 0.92f, animationSpec = tween(110)))
+                    ((fadeIn(tween(150)) + scaleIn(initialScale = 0.94f, animationSpec = tween(150))) togetherWith
+                        (fadeOut(tween(100)) + scaleOut(targetScale = 0.94f, animationSpec = tween(100))))
+                        .using(null)
                 },
                 label = "TouchRecPillPhase"
             ) { currentPhase ->
