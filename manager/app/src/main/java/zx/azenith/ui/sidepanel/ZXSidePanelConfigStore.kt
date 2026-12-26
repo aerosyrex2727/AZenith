@@ -113,6 +113,15 @@ object ZXSidePanelConfigStore {
                     val obj = arr.optJSONObject(i) ?: continue
                     val filePath = obj.optString("filePath", "")
                     if (filePath.isBlank() || !File(filePath).exists()) continue
+                    val enabledPkgs = buildSet {
+                        val pkgArr = obj.optJSONArray("enabledPackages")
+                        if (pkgArr != null) {
+                            for (j in 0 until pkgArr.length()) {
+                                val p = pkgArr.optString(j, "").trim()
+                                if (p.isNotEmpty()) add(p)
+                            }
+                        }
+                    }
                     add(
                         SidePanelTouchRecordItem(
                             id = obj.optString("id", "rec_$i"),
@@ -126,7 +135,8 @@ object ZXSidePanelConfigStore {
                             sizeDp = obj.optInt("sizeDp", 44).coerceIn(34, 64),
                             opacity = obj.optInt("opacity", 85).coerceIn(35, 100),
                             speed = obj.optDouble("speed", 1.0).toFloat().coerceIn(0.5f, 2.0f),
-                            loopMode = obj.optBoolean("loopMode", false)
+                            loopMode = obj.optBoolean("loopMode", false),
+                            enabledPackages = enabledPkgs
                         )
                     )
                 }
@@ -152,6 +162,7 @@ object ZXSidePanelConfigStore {
                         put("opacity", item.opacity)
                         put("speed", item.speed.toDouble())
                         put("loopMode", item.loopMode)
+                        put("enabledPackages", JSONArray(item.enabledPackages.sorted()))
                     }
                 )
             }
@@ -175,6 +186,25 @@ object ZXSidePanelConfigStore {
         val clamped = sizeDp.coerceIn(34, 64)
         val list = loadTouchMacros(context)
         val updated = list.map { if (it.id == id) it.copy(sizeDp = clamped) else it }
+        saveTouchMacros(context, updated)
+        return updated
+    }
+
+    fun updateTouchMacroEnabledPackages(
+        context: Context,
+        id: String,
+        packages: Set<String>
+    ): List<SidePanelTouchRecordItem> {
+        val cleaned = packages.map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+        val list = loadTouchMacros(context)
+        val updated = list.map {
+            if (it.id == id) {
+                it.copy(
+                    enabledPackages = cleaned,
+                    overlayVisible = if (cleaned.isNotEmpty()) true else it.overlayVisible
+                )
+            } else it
+        }
         saveTouchMacros(context, updated)
         return updated
     }

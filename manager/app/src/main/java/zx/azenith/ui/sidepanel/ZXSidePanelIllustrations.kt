@@ -17,6 +17,7 @@
 package zx.azenith.ui.sidepanel
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -677,13 +678,13 @@ fun TouchMacrosHeroIllustration(
     val primary = scheme.primary
     val tertiary = scheme.tertiary
 
-    DottedIllustrationFrame(height = 140.dp, modifier = modifier) {
+    DottedIllustrationFrame(height = 148.dp, modifier = modifier) {
         Canvas(modifier = Modifier.fillMaxSize()) {
             val w = size.width
             val h = size.height
-            val start = Offset(w * 0.24f, h * 0.62f)
-            val ctrl = Offset(w * 0.48f, h * 0.22f)
-            val end = Offset(w * 0.68f, h * 0.56f)
+            val start = Offset(w * 0.24f, h * 0.50f)
+            val ctrl = Offset(w * 0.48f, h * 0.16f)
+            val end = Offset(w * 0.68f, h * 0.44f)
 
             val path = Path().apply {
                 moveTo(start.x, start.y)
@@ -691,37 +692,35 @@ fun TouchMacrosHeroIllustration(
             }
             drawPath(
                 path = path,
-                color = primary.copy(alpha = 0.7f),
+                color = primary.copy(alpha = 0.65f),
                 style = Stroke(
-                    width = 2.6.dp.toPx(),
+                    width = 2.4.dp.toPx(),
                     cap = StrokeCap.Round,
-                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(14f, 10f))
+                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 9f))
                 )
             )
 
-            // Tap ripple rings at start
-            drawCircle(color = tertiary.copy(alpha = 0.16f), radius = 22.dp.toPx(), center = start)
-            drawCircle(color = tertiary.copy(alpha = 0.45f), radius = 14.dp.toPx(), center = start, style = Stroke(1.6.dp.toPx()))
-            drawCircle(color = tertiary, radius = 5.dp.toPx(), center = start)
+            // Soft tonal tap ripple at start
+            drawCircle(color = tertiary.copy(alpha = 0.14f), radius = 20.dp.toPx(), center = start)
+            drawCircle(color = tertiary.copy(alpha = 0.28f), radius = 11.dp.toPx(), center = start)
+            drawCircle(color = tertiary, radius = 4.5.dp.toPx(), center = start)
 
-            // Target ripple at end
-            drawCircle(color = primary.copy(alpha = 0.18f), radius = 28.dp.toPx(), center = end)
-            drawCircle(color = primary.copy(alpha = 0.65f), radius = 22.dp.toPx(), center = end, style = Stroke(2.dp.toPx()))
+            // Soft tonal halo at target (borderless)
+            drawCircle(color = primary.copy(alpha = 0.14f), radius = 30.dp.toPx(), center = end)
+            drawCircle(color = primary.copy(alpha = 0.22f), radius = 24.dp.toPx(), center = end)
         }
 
-        // Floating circular macro trigger badge aligned with target ripple (w * 0.68f, h * 0.56f)
+        // Floating borderless macro trigger badge aligned with target halo
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
             val badgeSize = 40.dp
             Surface(
                 shape = CircleShape,
                 color = scheme.primaryContainer,
                 contentColor = scheme.onPrimaryContainer,
-                shadowElevation = 6.dp,
-                border = BorderStroke(1.5.dp, scheme.primary.copy(alpha = 0.7f)),
                 modifier = Modifier
                     .offset(
                         x = maxWidth * 0.68f - badgeSize / 2,
-                        y = maxHeight * 0.56f - badgeSize / 2
+                        y = maxHeight * 0.44f - badgeSize / 2
                     )
                     .size(badgeSize)
             ) {
@@ -740,16 +739,19 @@ fun TouchMacrosHeroIllustration(
         if (macroCount > 0) {
             Surface(
                 shape = CircleShape,
-                color = scheme.secondaryContainer,
-                contentColor = scheme.onSecondaryContainer,
+                color = scheme.primaryContainer,
+                contentColor = scheme.onPrimaryContainer,
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
-                    .padding(12.dp)
+                    .padding(horizontal = 14.dp, vertical = 12.dp)
             ) {
                 Text(
                     text = "$macroCount saved",
-                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontWeight = FontWeight.Bold,
+                        fontFeatureSettings = "tnum"
+                    ),
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                 )
             }
         }
@@ -774,14 +776,25 @@ fun TouchMacroDetailHeroIllustration(
         animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
         label = "macroBadgeAlpha"
     )
+    val enabledCount = item.enabledPackages.size
+    val statusBg by animateColorAsState(
+        targetValue = if (enabledCount > 0) scheme.primaryContainer else scheme.surfaceContainerHigh,
+        animationSpec = tween(200),
+        label = "MacroStatusBg"
+    )
+    val statusFg by animateColorAsState(
+        targetValue = if (enabledCount > 0) scheme.onPrimaryContainer else scheme.onSurfaceVariant,
+        animationSpec = tween(200),
+        label = "MacroStatusFg"
+    )
 
-    DottedIllustrationFrame(height = 148.dp, modifier = modifier) {
+    DottedIllustrationFrame(height = 160.dp, modifier = modifier) {
         Canvas(modifier = Modifier.fillMaxSize()) {
             val w = size.width
             val h = size.height
-            val start = Offset(w * 0.22f, h * 0.62f)
-            val ctrl = Offset(w * 0.46f, h * 0.22f)
-            val end = Offset(w * 0.68f, h * 0.54f)
+            val start = Offset(w * 0.22f, h * 0.48f)
+            val ctrl = Offset(w * 0.46f, h * 0.14f)
+            val end = Offset(w * 0.68f, h * 0.42f)
 
             val path = Path().apply {
                 moveTo(start.x, start.y)
@@ -789,38 +802,36 @@ fun TouchMacroDetailHeroIllustration(
             }
             drawPath(
                 path = path,
-                color = primary.copy(alpha = 0.7f),
+                color = primary.copy(alpha = 0.65f),
                 style = Stroke(
-                    width = 2.6.dp.toPx(),
+                    width = 2.4.dp.toPx(),
                     cap = StrokeCap.Round,
-                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(14f, 10f))
+                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 9f))
                 )
             )
 
-            // Tap ripple rings at start
-            drawCircle(color = tertiary.copy(alpha = 0.16f), radius = 22.dp.toPx(), center = start)
-            drawCircle(color = tertiary.copy(alpha = 0.45f), radius = 14.dp.toPx(), center = start, style = Stroke(1.6.dp.toPx()))
-            drawCircle(color = tertiary, radius = 5.dp.toPx(), center = start)
+            // Soft tonal tap ripple at start
+            drawCircle(color = tertiary.copy(alpha = 0.14f), radius = 20.dp.toPx(), center = start)
+            drawCircle(color = tertiary.copy(alpha = 0.28f), radius = 11.dp.toPx(), center = start)
+            drawCircle(color = tertiary, radius = 4.5.dp.toPx(), center = start)
 
-            // Target ripple scaled with overlay size
+            // Soft borderless halo scaled with overlay size
             val badgeRadius = (animatedBadgeSize / 2).toPx()
-            drawCircle(color = primary.copy(alpha = 0.16f * animatedAlpha), radius = badgeRadius + 10.dp.toPx(), center = end)
-            drawCircle(color = primary.copy(alpha = 0.55f * animatedAlpha), radius = badgeRadius + 4.dp.toPx(), center = end, style = Stroke(2.dp.toPx()))
+            drawCircle(color = primary.copy(alpha = 0.14f * animatedAlpha), radius = badgeRadius + 11.dp.toPx(), center = end)
+            drawCircle(color = primary.copy(alpha = 0.22f * animatedAlpha), radius = badgeRadius + 5.dp.toPx(), center = end)
         }
 
-        // Dynamic floating macro trigger badge aligned with target ripple (w * 0.68f, h * 0.54f)
+        // Dynamic borderless floating macro trigger badge aligned with target halo
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
             val badgeFontSp = (animatedBadgeSize.value * 0.31f).coerceIn(11f, 19f).sp
             Surface(
                 shape = CircleShape,
                 color = scheme.primaryContainer,
                 contentColor = scheme.onPrimaryContainer,
-                shadowElevation = 6.dp,
-                border = BorderStroke(1.5.dp, scheme.primary.copy(alpha = 0.7f)),
                 modifier = Modifier
                     .offset(
                         x = maxWidth * 0.68f - animatedBadgeSize / 2,
-                        y = maxHeight * 0.54f - animatedBadgeSize / 2
+                        y = maxHeight * 0.42f - animatedBadgeSize / 2
                     )
                     .size(animatedBadgeSize)
                     .alpha(animatedAlpha)
@@ -837,20 +848,49 @@ fun TouchMacroDetailHeroIllustration(
             }
         }
 
-        Surface(
-            shape = CircleShape,
-            color = scheme.secondaryContainer,
-            contentColor = scheme.onSecondaryContainer,
+        Row(
             modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .padding(12.dp)
+                .align(Alignment.BottomStart)
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            val mode = if (item.loopMode) "Loop" else "Once"
-            Text(
-                text = "${item.sizeDp}dp • $mode",
-                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-            )
+            Surface(
+                shape = CircleShape,
+                color = statusBg,
+                contentColor = statusFg
+            ) {
+                val appText = when (enabledCount) {
+                    0 -> "No apps"
+                    1 -> "1 app"
+                    else -> "$enabledCount apps"
+                }
+                Text(
+                    text = appText,
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontWeight = FontWeight.Bold,
+                        fontFeatureSettings = "tnum"
+                    ),
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                )
+            }
+            Surface(
+                shape = CircleShape,
+                color = scheme.surfaceContainerHigh.copy(alpha = 0.92f),
+                contentColor = scheme.onSurface
+            ) {
+                val mode = if (item.loopMode) "Loop" else "Once"
+                val speedText = String.format(java.util.Locale.US, "%.2gx", item.speed)
+                Text(
+                    text = "${item.sizeDp}dp · $speedText · $mode",
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontWeight = FontWeight.SemiBold,
+                        fontFeatureSettings = "tnum"
+                    ),
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                )
+            }
         }
     }
 }

@@ -347,10 +347,13 @@ fun TouchRecordSubscreen(
                                 }
                             }
 
+                            val isEnabledHere = rec.isEnabledForPackage(state.activeGamePackage)
                             M3ExpressiveSwitch(
-                                checked = rec.overlayVisible,
+                                checked = isEnabledHere,
                                 onCheckedChange = {
-                                    state.updateTouchRecord(rec.copy(overlayVisible = !rec.overlayVisible))
+                                    state.updateTouchRecord(
+                                        rec.withEnabledForPackage(state.activeGamePackage, !isEnabledHere)
+                                    )
                                 }
                             )
                         }

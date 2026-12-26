@@ -2358,6 +2358,7 @@ class ZXSidePanelService : Service(), LifecycleOwner, ViewModelStoreOwner, Saved
                                 if (switchedGame) {
                                     activeGamePackage = focusedPkg
                                     panelState.activeGamePackage = focusedPkg
+                                    syncTouchTriggerOverlays()
                                     activeGameLabel = label
                                     panelState.loadForApp(focusedPkg)
                                 }
@@ -3943,6 +3944,15 @@ class ZXSidePanelService : Service(), LifecycleOwner, ViewModelStoreOwner, Saved
                 val obj = arr.optJSONObject(i) ?: continue
                 val filePath = obj.optString("filePath", "")
                 if (filePath.isBlank() || !File(filePath).exists()) continue
+                val enabledPkgs = buildSet {
+                    val pkgArr = obj.optJSONArray("enabledPackages")
+                    if (pkgArr != null) {
+                        for (j in 0 until pkgArr.length()) {
+                            val p = pkgArr.optString(j, "").trim()
+                            if (p.isNotEmpty()) add(p)
+                        }
+                    }
+                }
                 loaded.add(
                     SidePanelTouchRecordItem(
                         id = obj.optString("id", "rec_$i"),
@@ -3956,7 +3966,8 @@ class ZXSidePanelService : Service(), LifecycleOwner, ViewModelStoreOwner, Saved
                         sizeDp = obj.optInt("sizeDp", 44).coerceIn(34, 64),
                         opacity = obj.optInt("opacity", 85).coerceIn(35, 100),
                         speed = obj.optDouble("speed", 1.0).toFloat().coerceIn(0.5f, 2.0f),
-                        loopMode = obj.optBoolean("loopMode", false)
+                        loopMode = obj.optBoolean("loopMode", false),
+                        enabledPackages = enabledPkgs
                     )
                 )
             }
@@ -3985,10 +3996,14 @@ class ZXSidePanelService : Service(), LifecycleOwner, ViewModelStoreOwner, Saved
                             put("opacity", item.opacity)
                             put("speed", item.speed.toDouble())
                             put("loopMode", item.loopMode)
+                            put("enabledPackages", JSONArray(item.enabledPackages.sorted()))
                         }
                     )
                 }
                 File(touchRecordDir(), "index.json").writeText(arr.toString())
+                getSharedPreferences("settings", Context.MODE_PRIVATE).edit()
+                    .putLong(ZXSidePanelConfigStore.PREF_TOUCH_RECORDS_REV, System.currentTimeMillis())
+                    .apply()
             }
         }
     }
@@ -4145,6 +4160,11 @@ class ZXSidePanelService : Service(), LifecycleOwner, ViewModelStoreOwner, Saved
         if (id == null || path == null || !File(path).exists()) return
 
         val idx = panelState.touchRecords.size
+        val initialPackages = panelState.activeGamePackage
+            ?.trim()
+            ?.takeIf { it.isNotEmpty() }
+            ?.let { setOf(it) }
+            ?: emptySet()
         val newItem = SidePanelTouchRecordItem(
             id = id,
             name = "Record $num",
@@ -4153,7 +4173,8 @@ class ZXSidePanelService : Service(), LifecycleOwner, ViewModelStoreOwner, Saved
             label = "R$num",
             overlayVisible = true,
             overlayX = 0.85f,
-            overlayY = (0.28f + (idx % 5) * 0.11f).coerceIn(0.15f, 0.82f)
+            overlayY = (0.28f + (idx % 5) * 0.11f).coerceIn(0.15f, 0.82f),
+            enabledPackages = initialPackages
         )
         panelState.touchRecords.add(newItem)
         saveTouchRecords()
@@ -4348,8 +4369,9 @@ class ZXSidePanelService : Service(), LifecycleOwner, ViewModelStoreOwner, Saved
             !panelState.editMode &&
             panelState.touchRecPhase == TouchRecPhase.IDLE
 
+        val currentPkg = panelState.activeGamePackage
         val desired = if (showTriggers) {
-            panelState.touchRecords.filter { it.overlayVisible }
+            panelState.touchRecords.filter { it.isEnabledForPackage(currentPkg) }
         } else {
             emptyList()
         }

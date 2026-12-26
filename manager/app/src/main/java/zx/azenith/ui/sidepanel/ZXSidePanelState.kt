@@ -147,8 +147,29 @@ data class SidePanelTouchRecordItem(
     val opacity: Int = 85,
     val label: String = "R1",
     val speed: Float = 1.0f,
-    val loopMode: Boolean = false
-)
+    val loopMode: Boolean = false,
+    val enabledPackages: Set<String> = emptySet()
+) {
+    /**
+     * Whether this macro trigger overlay is enabled for [packageName].
+     * When a game package is active, per-app [enabledPackages] is authoritative;
+     * when outside any tracked game package (e.g. force-sidepanel), falls back to [overlayVisible].
+     */
+    fun isEnabledForPackage(packageName: String?): Boolean {
+        val pkg = packageName?.trim().orEmpty()
+        return if (pkg.isNotEmpty()) pkg in enabledPackages else overlayVisible
+    }
+
+    fun withEnabledForPackage(packageName: String?, enabled: Boolean): SidePanelTouchRecordItem {
+        val pkg = packageName?.trim().orEmpty()
+        return if (pkg.isNotEmpty()) {
+            val next = if (enabled) enabledPackages + pkg else enabledPackages - pkg
+            copy(enabledPackages = next, overlayVisible = if (enabled) true else overlayVisible)
+        } else {
+            copy(overlayVisible = enabled)
+        }
+    }
+}
 
 data class ResetConfirmSpec(
     val title: String,
