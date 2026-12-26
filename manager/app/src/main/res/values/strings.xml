@@ -919,4 +919,263 @@
     <string name="gamespace_dismiss">Dismiss</string>
     <string name="gamespace_apply_node">Apply Node</string>
     <string name="bgm_added_tracks">Added %1$d track(s)</string>
+
+    <!-- ===================================================================== -->
+    <!-- Locked proper nouns, brand names, HUD codes & technical identifiers    -->
+    <!-- ===================================================================== -->
+    <string name="brand_azenith" translatable="false">AZenith</string>
+    <string name="brand_gamespace" translatable="false">GameSpace</string>
+    <string name="brand_sidepanel" translatable="false">Sidepanel</string>
+    <string name="brand_thermalcore" translatable="false">ThermalCore</string>
+    <string name="brand_surfaceflinger" translatable="false">SurfaceFlinger</string>
+    <string name="brand_fpsgo" translatable="false">FPSGO</string>
+    <string name="brand_mali" translatable="false">Mali</string>
+
+    <string name="preset_eco" translatable="false">Eco</string>
+    <string name="preset_perf_lite" translatable="false">Perf Lite</string>
+    <string name="preset_amoled" translatable="false">AMOLED</string>
+
+    <string name="hud_fps" translatable="false">FPS</string>
+    <string name="hud_temp" translatable="false">TEMP</string>
+    <string name="hud_cpu" translatable="false">CPU</string>
+    <string name="hud_gpu" translatable="false">GPU</string>
+    <string name="hud_ping" translatable="false">PING</string>
+    <string name="hud_bat" translatable="false">BAT</string>
+    <string name="hud_mode" translatable="false">MODE</string>
+    <string name="hud_macro_default_label" translatable="false">R1</string>
+
+    <string name="renderer_label" translatable="false">Renderer</string>
+    <string name="renderer_skiavk" translatable="false">SkiaVK</string>
+
+    <!-- ===================================================================== -->
+    <!-- Common actions & states                                               -->
+    <!-- ===================================================================== -->
+    <string name="common_reset">Reset</string>
+    <string name="common_save">Save</string>
+    <string name="common_cancel">Cancel</string>
+    <string name="common_retry">Retry</string>
+    <string name="common_stop">Stop</string>
+    <string name="common_start">Start</string>
+    <!-- Action verb: start recording gameplay touches or screen -->
+    <string name="common_record">Record</string>
+    <string name="common_play">Play</string>
+    <string name="common_edit">Edit</string>
+    <string name="common_delete">Delete</string>
+    <string name="common_close">Close</string>
+    <!-- Toggle state: disabled / switched off -->
+    <string name="common_off">Off</string>
+    <!-- Toggle state: enabled / switched on -->
+    <string name="common_on">On</string>
+    <string name="common_enabled">Enabled</string>
+    <string name="common_active">Active</string>
+    <!-- Option meaning: follow the system/global value -->
+    <string name="common_system">System</string>
+    <string name="common_follow_system">Follow System</string>
+    <string name="common_choose">Choose</string>
+
+    <!-- ===================================================================== -->
+    <!-- Live Monitor                                                          -->
+    <!-- ===================================================================== -->
+    <string name="livemonitor_title">Live Monitor</string>
+    <string name="livemonitor_enable_title">Enable Live Monitor</string>
+    <string name="livemonitor_enable_desc">Global floating telemetry overlay for all apps</string>
+    <string name="livemonitor_enable_gamespace_desc">Global floating telemetry overlay across all games</string>
+    <string name="livemonitor_enabled_globally">Enabled globally for all apps</string>
+    <string name="livemonitor_metrics_title">Metrics</string>
+    <string name="livemonitor_appearance_title">Appearance</string>
+    <string name="livemonitor_configuration_title">Configuration</string>
+    <string name="livemonitor_layout_style">Layout Style</string>
+    <!-- Layout style name: standard pill bar -->
+    <string name="livemonitor_layout_default">Default</string>
+    <!-- Layout style name: compact minimal pill -->
+    <string name="livemonitor_layout_minimal">Minimal</string>
+    <!-- Layout style name: multi-row bento stacked card -->
+    <string name="livemonitor_layout_stacked">Stacked</string>
+    <string name="livemonitor_temp_title">Temperature</string>
+    <string name="livemonitor_temp_desc">Thermal sensor reading in °C, or Off</string>
+    <string name="livemonitor_temp_source">Temperature Source</string>
+    <string name="livemonitor_temp_battery">Battery</string>
+    <string name="livemonitor_temp_soc">SoC</string>
+    <string name="livemonitor_temp_cpu">CPU</string>
+    <string name="livemonitor_temp_gpu">GPU</string>
+    <!-- Device outer chassis / skin temperature sensor -->
+    <string name="livemonitor_temp_skin">Skin</string>
+    <string name="livemonitor_cpu_load_title">CPU Load</string>
+    <string name="livemonitor_cpu_load_desc">Aggregate CPU utilization</string>
+    <string name="livemonitor_gpu_load_title">GPU Load</string>
+    <string name="livemonitor_gpu_load_desc">GPU busy percentage</string>
+    <string name="livemonitor_ping_title">Network Ping</string>
+    <string name="livemonitor_ping_desc">Latency in milliseconds</string>
+    <string name="livemonitor_battery_title">Battery Level</string>
+    <string name="livemonitor_battery_desc">Battery percentage indicator</string>
+    <string name="livemonitor_profile_title">Active Profile</string>
+    <string name="livemonitor_profile_desc">Show active performance profile</string>
+    <string name="livemonitor_opacity">Opacity</string>
+    <!-- Overlay size scale percentage -->
+    <string name="livemonitor_scale">Scale</string>
+    <string name="livemonitor_reset_title">Reset Configuration</string>
+    <string name="livemonitor_reset_desc">Restore Live Monitor metrics and layout to default</string>
+    <string name="livemonitor_reset_dialog_title">Reset Live Monitor?</string>
+    <string name="livemonitor_reset_dialog_desc">Restore all Live Monitor metrics, layout style, opacity, and scale to default values?</string>
+
+    <!-- ===================================================================== -->
+    <!-- Per-App Crosshair                                                     -->
+    <!-- ===================================================================== -->
+    <string name="crosshair_title">Crosshair</string>
+    <string name="crosshair_enable_title">Enable Crosshair</string>
+    <!-- %1$s = app name -->
+    <string name="crosshair_enable_desc">Show reticle overlay in %1$s</string>
+    <string name="crosshair_reticle_color">Reticle Color</string>
+    <string name="crosshair_layers_style">Layers &amp; Style</string>
+    <string name="crosshair_layer_dot">Center dot</string>
+    <string name="crosshair_layer_cross">Cross lines</string>
+    <string name="crosshair_layer_circle">Circle ring</string>
+    <string name="crosshair_layer_angle">Angle chevron</string>
+    <!-- Dark contrast border around reticle shapes -->
+    <string name="crosshair_layer_outline">Reticle outline</string>
+    <string name="crosshair_layer_outline_desc">Dark contrast border for bright scenes</string>
+    <string name="crosshair_geometry">Geometry</string>
+    <string name="crosshair_size">Size</string>
+    <string name="crosshair_thickness">Thickness</string>
+    <!-- Empty space in the center between crosshair arms -->
+    <string name="crosshair_center_gap">Center Gap</string>
+    <string name="crosshair_empty_desc">Enable apps in App List first to configure Crosshair here.</string>
+    <string name="crosshair_no_active">No active crosshairs</string>
+
+    <!-- ===================================================================== -->
+    <!-- Touch Macro                                                           -->
+    <!-- ===================================================================== -->
+    <string name="touchmacro_title">Touch Macro</string>
+    <string name="touchmacro_plural_title">Touch Macros</string>
+    <string name="touchmacro_new_title">New Touch Macro</string>
+    <string name="touchmacro_status_idle">Starts on your first touch</string>
+    <string name="touchmacro_status_standby">Standby — waiting for first touch</string>
+    <string name="touchmacro_status_recording">Recording gameplay touches…</string>
+    <string name="touchmacro_status_review">Review pending recording on screen</string>
+    <string name="touchmacro_tap_to_record">Tap to record</string>
+    <string name="touchmacro_disclaimer">For single-player &amp; utility use. Avoid in competitive online games with anti-cheat.</string>
+    <string name="touchmacro_empty_title">No touch macros yet</string>
+    <string name="touchmacro_empty_desc">Tap Record, perform your touches, then tap Save on the top bar.</string>
+    <string name="touchmacro_config_section">Macro Configuration</string>
+    <string name="touchmacro_rename_title">Rename Macro</string>
+    <string name="touchmacro_overlay_size">Overlay Size</string>
+    <string name="touchmacro_enabled_apps_section">Enabled Apps</string>
+    <string name="touchmacro_app_enabled_desc">Overlay enabled in this app</string>
+    <string name="touchmacro_app_hidden_desc">Hidden in this app</string>
+    <string name="touchmacro_enabled_apps_empty">Enable apps in App List to bind this macro per app.</string>
+    <string name="touchmacro_no_apps">No apps</string>
+    <string name="touchmacro_export_section">Export &amp; Manage</string>
+    <string name="touchmacro_export_title">Export Macro</string>
+    <string name="touchmacro_export_desc">Save to folder or share config file</string>
+    <string name="touchmacro_save_to_folder">Save to folder</string>
+    <!-- %1$s = suggested filename -->
+    <string name="touchmacro_save_to_folder_desc">Save %1$s to device storage</string>
+    <string name="touchmacro_share_title">Share macro</string>
+    <string name="touchmacro_share_desc">Share touch macro config to other apps</string>
+    <string name="touchmacro_delete_title">Delete Macro</string>
+    <string name="touchmacro_delete_desc">Permanently remove this touch macro</string>
+    <!-- Playback mode: play recorded macro a single time -->
+    <string name="touchmacro_mode_once">Once</string>
+    <!-- Playback mode: repeat recorded macro continuously -->
+    <string name="touchmacro_mode_loop">Loop</string>
+    <!-- %1$s = macro name -->
+    <string name="touchmacro_saved_toast">Saved %1$s</string>
+    <string name="touchmacro_save_failed_toast">Save failed</string>
+    <string name="touchmacro_share_failed_toast">Share failed</string>
+
+    <plurals name="touchmacro_app_count">
+        <item quantity="one">%1$d app</item>
+        <item quantity="other">%1$d apps</item>
+    </plurals>
+    <plurals name="touchmacro_saved_count">
+        <item quantity="one">%1$d saved</item>
+        <item quantity="other">%1$d saved</item>
+    </plurals>
+
+    <!-- ===================================================================== -->
+    <!-- Per-App Color Scheme                                                  -->
+    <!-- ===================================================================== -->
+    <string name="colorscheme_per_app_title">Per-App Color Scheme</string>
+    <string name="colorscheme_empty_desc">Enable apps in App List first to configure Per-App Color Scheme here.</string>
+    <string name="colorscheme_no_active_overrides">No active overrides</string>
+
+    <!-- ===================================================================== -->
+    <!-- Sidepanel Overlay & Quick Tools                                       -->
+    <!-- ===================================================================== -->
+    <string name="sidepanel_enabled_apps">Enabled Apps</string>
+    <string name="sidepanel_no_enabled_apps_title">No enabled apps in App List</string>
+    <string name="sidepanel_auto_mode">Auto Mode</string>
+    <string name="sidepanel_refresh_rate">Refresh Rate</string>
+    <string name="sidepanel_fps_record_title">FPS Record</string>
+    <string name="sidepanel_fps_record_desc">Record gameplay data</string>
+    <string name="sidepanel_screen_record_title">Screen Record</string>
+    <string name="sidepanel_overlays_section">Overlays</string>
+    <string name="sidepanel_quick_tools_section">Quick Tools</string>
+    <string name="sidepanel_tool_screenshot">Screenshot</string>
+    <string name="sidepanel_tool_record">Screen record</string>
+    <!-- Charge = battery charging (pauses battery charging while gaming on AC power) -->
+    <string name="sidepanel_tool_standby_charge">Standby Charge</string>
+    <string name="sidepanel_tool_memory_cleanup">Memory cleanup</string>
+    <string name="sidepanel_tool_dnd">Do Not Disturb</string>
+    <string name="sidepanel_memory_cleaned">Memory cleaned</string>
+    <!-- %1$d = freed RAM in megabytes -->
+    <string name="sidepanel_memory_cleaned_freed">Memory cleaned — freed %1$d MB</string>
+    <string name="sidepanel_auto_mode_active_toast">Auto Mode is active — tap Auto Mode chip to switch manually</string>
+    <string name="sidepanel_nothing_playing">Nothing playing</string>
+    <!-- %1$d = count of apps with this feature enabled -->
+    <string name="sidepanel_enabled_count">%1$d enabled</string>
+    <!-- %1$d = active app count, %2$d = total enabled app count -->
+    <string name="sidepanel_active_summary">%1$d active • %2$d enabled apps</string>
+
+    <!-- ===================================================================== -->
+    <!-- GameSpace Stage, Wallpaper & Per-App Settings                         -->
+    <!-- ===================================================================== -->
+    <string name="gamespace_home_wallpaper">Home Wallpaper</string>
+    <string name="gamespace_game_wallpaper">Game Wallpaper</string>
+    <string name="gamespace_home_stage">Home Stage</string>
+    <string name="gamespace_home_stage_artwork">Home Stage Artwork</string>
+    <string name="gamespace_stage_media_artwork">Stage Media Artwork</string>
+    <string name="gamespace_home_stage_custom_desc">Custom wallpaper configured for Home Stage</string>
+    <string name="gamespace_stage_default_art_desc">Default game dynamic icon artwork</string>
+    <string name="gamespace_change_wallpaper">Change Wallpaper</string>
+    <string name="gamespace_choose_wallpaper">Choose Wallpaper</string>
+    <string name="gamespace_reset_to_default">Reset to Default</string>
+    <string name="gamespace_dimming_layer">Dimming Layer</string>
+    <string name="gamespace_wallpaper_blur">Wallpaper Blur</string>
+    <string name="gamespace_blur_desc">Depth-of-field blur</string>
+    <!-- Zero blur / crisp unblurred wallpaper -->
+    <string name="gamespace_blur_sharp">Sharp</string>
+    <string name="gamespace_show_floating">Show Floating</string>
+    <string name="gamespace_show_floating_desc">Material 3 shapes</string>
+    <string name="gamespace_custom_stage">Custom Stage</string>
+    <string name="gamespace_custom_stage_default_desc">Default game icon art</string>
+    <string name="gamespace_app_configuration">App Configuration</string>
+    <string name="gamespace_app_configuration_desc">Per-app performance, display, and rendering overrides</string>
+    <string name="gamespace_reset_overrides">Reset overrides</string>
+    <string name="gamespace_azenith_service">AZenith Service</string>
+    <string name="gamespace_active_profile_hooks">Active profile hooks</string>
+
+    <plurals name="gamespace_override_count">
+        <item quantity="one">%1$d override</item>
+        <item quantity="other">%1$d overrides</item>
+    </plurals>
+    <plurals name="gamespace_enabled_app_count">
+        <item quantity="one">%1$d enabled app</item>
+        <item quantity="other">%1$d enabled apps</item>
+    </plurals>
+
+    <!-- ===================================================================== -->
+    <!-- Accessibility contentDescriptions                                     -->
+    <!-- ===================================================================== -->
+    <string name="cd_crosshair_dot">Center dot layer</string>
+    <string name="cd_crosshair_cross">Cross lines layer</string>
+    <string name="cd_crosshair_circle">Circle ring layer</string>
+    <string name="cd_crosshair_angle">Angle chevron layer</string>
+    <string name="cd_crosshair_outline">Reticle outline</string>
+    <string name="cd_rename">Rename</string>
+    <string name="cd_export_macro">Export macro</string>
+    <string name="cd_delete_macro">Delete macro</string>
+    <string name="cd_cancel">Cancel</string>
+    <string name="cd_stop">Stop</string>
+    <string name="cd_retry">Retry</string>
 </resources>
