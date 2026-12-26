@@ -23,7 +23,10 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -77,6 +80,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -183,12 +188,18 @@ internal fun LiveMonitorSubPane(
             )
         }
 
+        val lmAlpha by animateFloatAsState(
+            targetValue = if (lm.enabled) 1f else 0.45f,
+            animationSpec = tween(240),
+            label = "GsLiveMonitorAlpha"
+        )
+
         Surface(
             shape = RoundedCornerShape(24.dp),
             color = scheme.surfaceContainerHigh,
             modifier = Modifier
                 .fillMaxWidth()
-                .alpha(if (lm.enabled) 1f else 0.45f)
+                .alpha(lmAlpha)
         ) {
             Column(
                 modifier = Modifier.padding(18.dp),
@@ -257,13 +268,27 @@ internal fun LiveMonitorSubPane(
                     }
                 }
 
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text("Opacity", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
-                        Text("${lm.opacity}%", style = MaterialTheme.typography.labelLarge, color = scheme.primary)
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = scheme.surfaceContainerHighest
+                        ) {
+                            Text(
+                                text = "${lm.opacity}%",
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    fontWeight = FontWeight.Bold,
+                                    fontFeatureSettings = "tnum"
+                                ),
+                                color = scheme.primary,
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
+                            )
+                        }
                     }
                     ZenithSlider(
                         value = lm.opacity.toFloat(),
@@ -274,10 +299,24 @@ internal fun LiveMonitorSubPane(
                     )
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text("Scale", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
-                        Text("${lm.scalePercent}%", style = MaterialTheme.typography.labelLarge, color = scheme.primary)
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = scheme.surfaceContainerHighest
+                        ) {
+                            Text(
+                                text = "${lm.scalePercent}%",
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    fontWeight = FontWeight.Bold,
+                                    fontFeatureSettings = "tnum"
+                                ),
+                                color = scheme.primary,
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
+                            )
+                        }
                     }
                     ZenithSlider(
                         value = lm.scalePercent.toFloat(),
@@ -290,46 +329,74 @@ internal fun LiveMonitorSubPane(
             }
         }
 
-        SettingsSwitchCard(
-            icon = Icons.Rounded.Memory,
-            title = "CPU Load",
-            summary = "Show CPU usage percentage",
-            checked = lm.showCpu,
-            onCheckedChange = { v -> updateLm { it.copy(showCpu = v) } },
-            enabled = lm.enabled
-        )
-        SettingsSwitchCard(
-            icon = Icons.Rounded.Memory,
-            title = "GPU Load",
-            summary = "Show GPU usage percentage",
-            checked = lm.showGpu,
-            onCheckedChange = { v -> updateLm { it.copy(showGpu = v) } },
-            enabled = lm.enabled
-        )
-        SettingsSwitchCard(
-            icon = Icons.Rounded.NetworkPing,
-            title = "Network Ping",
-            summary = "Show latency in ms",
-            checked = lm.showPing,
-            onCheckedChange = { v -> updateLm { it.copy(showPing = v) } },
-            enabled = lm.enabled
-        )
-        SettingsSwitchCard(
-            icon = Icons.Rounded.BatteryChargingFull,
-            title = "Battery Level",
-            summary = "Show battery percentage",
-            checked = lm.showBattery,
-            onCheckedChange = { v -> updateLm { it.copy(showBattery = v) } },
-            enabled = lm.enabled
-        )
-        SettingsSwitchCard(
-            icon = Icons.Rounded.Speed,
-            title = "Active Profile",
-            summary = "Show active performance profile",
-            checked = lm.showProfile,
-            onCheckedChange = { v -> updateLm { it.copy(showProfile = v) } },
-            enabled = lm.enabled
-        )
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Box(modifier = Modifier.weight(1f)) {
+                    SettingsSwitchCard(
+                        icon = Icons.Rounded.Memory,
+                        title = "CPU Load",
+                        summary = "Show CPU usage percentage",
+                        checked = lm.showCpu,
+                        onCheckedChange = { v -> updateLm { it.copy(showCpu = v) } },
+                        enabled = lm.enabled
+                    )
+                }
+                Box(modifier = Modifier.weight(1f)) {
+                    SettingsSwitchCard(
+                        icon = Icons.Rounded.Memory,
+                        title = "GPU Load",
+                        summary = "Show GPU usage percentage",
+                        checked = lm.showGpu,
+                        onCheckedChange = { v -> updateLm { it.copy(showGpu = v) } },
+                        enabled = lm.enabled
+                    )
+                }
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Box(modifier = Modifier.weight(1f)) {
+                    SettingsSwitchCard(
+                        icon = Icons.Rounded.NetworkPing,
+                        title = "Network Ping",
+                        summary = "Show latency in ms",
+                        checked = lm.showPing,
+                        onCheckedChange = { v -> updateLm { it.copy(showPing = v) } },
+                        enabled = lm.enabled
+                    )
+                }
+                Box(modifier = Modifier.weight(1f)) {
+                    SettingsSwitchCard(
+                        icon = Icons.Rounded.BatteryChargingFull,
+                        title = "Battery Level",
+                        summary = "Show battery percentage",
+                        checked = lm.showBattery,
+                        onCheckedChange = { v -> updateLm { it.copy(showBattery = v) } },
+                        enabled = lm.enabled
+                    )
+                }
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Box(modifier = Modifier.weight(1f)) {
+                    SettingsSwitchCard(
+                        icon = Icons.Rounded.Speed,
+                        title = "Active Profile",
+                        summary = "Show active performance profile",
+                        checked = lm.showProfile,
+                        onCheckedChange = { v -> updateLm { it.copy(showProfile = v) } },
+                        enabled = lm.enabled
+                    )
+                }
+                Spacer(modifier = Modifier.weight(1f))
+            }
+        }
 
         SettingsActionCard(
             icon = Icons.Rounded.RestartAlt,
@@ -533,12 +600,38 @@ internal fun PerAppColorSchemeSubPane(
                                             Text(entry.appLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                         },
                                         supportingContent = {
-                                            LabelText(
-                                                text = stringResource(
-                                                    if (entry.isActive) R.string.status_active else R.string.status_inactive
-                                                ),
-                                                color = if (entry.isActive) scheme.primary else scheme.onSurfaceVariant
-                                            )
+                                            if (entry.isActive) {
+                                                val dots = when (entry.filterLabel.lowercase(Locale.US)) {
+                                                    "vivid" -> listOf(Color(0xFFFF5252), Color(0xFF4CAF50), Color(0xFF29B6F6))
+                                                    "warm" -> listOf(Color(0xFFFF8A65), Color(0xFFFFCA28), Color(0xFF90CAF9))
+                                                    "cool" -> listOf(Color(0xFFE57373), Color(0xFF4DD0E1), Color(0xFF42A5F5))
+                                                    "amoled" -> listOf(Color(0xFFEC407A), Color(0xFF66BB6A), Color(0xFF5C6BC0))
+                                                    "custom" -> listOf(scheme.primary, scheme.secondary, scheme.tertiary)
+                                                    else -> listOf(Color(0xFFEF5350), Color(0xFF66BB6A), Color(0xFF42A5F5))
+                                                }
+                                                Row(
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                                    modifier = Modifier.padding(top = 2.dp)
+                                                ) {
+                                                    LabelText(text = entry.filterLabel, color = scheme.primary)
+                                                    Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                                                        dots.forEach { dot ->
+                                                            Box(
+                                                                modifier = Modifier
+                                                                    .size(7.dp)
+                                                                    .clip(CircleShape)
+                                                                    .background(dot)
+                                                            )
+                                                        }
+                                                    }
+                                                }
+                                            } else {
+                                                LabelText(
+                                                    text = stringResource(R.string.status_inactive),
+                                                    color = scheme.onSurfaceVariant
+                                                )
+                                            }
                                         },
                                         trailingContent = {
                                             Icon(
@@ -673,12 +766,44 @@ internal fun PerAppCrosshairSubPane(
                                             Text(entry.appLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                         },
                                         supportingContent = {
-                                            LabelText(
-                                                text = stringResource(
-                                                    if (entry.isActive) R.string.status_active else R.string.status_inactive
-                                                ),
-                                                color = if (entry.isActive) scheme.primary else scheme.onSurfaceVariant
-                                            )
+                                            if (entry.isActive) {
+                                                val parts = entry.summary.split("•").map { it.trim() }
+                                                val sizeLabel = parts.getOrNull(1)
+                                                val hex = parts.getOrNull(2)
+                                                val dotColor = remember(hex) {
+                                                    runCatching {
+                                                        if (!hex.isNullOrBlank()) Color(android.graphics.Color.parseColor(hex))
+                                                        else null
+                                                    }.getOrNull()
+                                                }
+                                                Row(
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                                    modifier = Modifier.padding(top = 2.dp)
+                                                ) {
+                                                    if (dotColor != null) {
+                                                        Box(
+                                                            modifier = Modifier
+                                                                .size(8.dp)
+                                                                .clip(CircleShape)
+                                                                .background(dotColor)
+                                                        )
+                                                    }
+                                                    LabelText(
+                                                        text = if (!sizeLabel.isNullOrBlank()) {
+                                                            "${stringResource(R.string.status_active)} · $sizeLabel"
+                                                        } else {
+                                                            stringResource(R.string.status_active)
+                                                        },
+                                                        color = scheme.primary
+                                                    )
+                                                }
+                                            } else {
+                                                LabelText(
+                                                    text = stringResource(R.string.status_inactive),
+                                                    color = scheme.onSurfaceVariant
+                                                )
+                                            }
                                         },
                                         trailingContent = {
                                             Icon(
