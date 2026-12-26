@@ -21,7 +21,11 @@ import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -29,16 +33,20 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.FolderSpecial
 import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.TouchApp
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -51,12 +59,17 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import java.util.Locale
 import kotlin.math.roundToInt
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import zx.azenith.ui.component.AZenithSheet
 import zx.azenith.ui.component.DialogSpec
 import zx.azenith.ui.component.RegisterGamepadActions
@@ -68,6 +81,7 @@ import zx.azenith.ui.gamespace.GameSpaceDialog
 import zx.azenith.ui.gamespace.SettingsActionCard
 import zx.azenith.ui.sidepanel.TouchMacroDetailHeroIllustration
 import zx.azenith.ui.sidepanel.ZXSidePanelConfigStore
+import zx.azenith.ui.subscreens.SidepanelPackageIcon
 
 @Composable
 internal fun GameSpaceSidepanelTouchMacroDetail(
@@ -86,6 +100,15 @@ internal fun GameSpaceSidepanelTouchMacroDetail(
     var showExportSheet by remember { mutableStateOf(false) }
     var requestHideExportSheet by remember { mutableStateOf(false) }
     var showDeleteDialog by remember { mutableStateOf(false) }
+    var applistApps by remember { mutableStateOf<List<Pair<String, String>>>(emptyList()) }
+
+    LaunchedEffect(Unit) {
+        applistApps = withContext(Dispatchers.IO) {
+            ZXSidePanelConfigStore.loadEnabledApplistPackages(context)
+                .map { pkg -> pkg to ZXSidePanelConfigStore.resolveAppLabel(context, pkg) }
+                .sortedBy { it.second.lowercase(Locale.US) }
+        }
+    }
 
     DisposableEffect(prefs, macroId) {
         val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
@@ -166,17 +189,27 @@ internal fun GameSpaceSidepanelTouchMacroDetail(
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
                         text = "Overlay Size",
                         style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
                     )
-                    Text(
-                        text = "${current.sizeDp}dp",
-                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                        color = scheme.primary
-                    )
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = scheme.surfaceContainerHighest
+                    ) {
+                        Text(
+                            text = "${current.sizeDp}dp",
+                            style = MaterialTheme.typography.labelMedium.copy(
+                                fontWeight = FontWeight.Bold,
+                                fontFeatureSettings = "tnum"
+                            ),
+                            color = scheme.primary,
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
+                        )
+                    }
                 }
                 ZenithSlider(
                     value = current.sizeDp.toFloat(),
@@ -191,6 +224,107 @@ internal fun GameSpaceSidepanelTouchMacroDetail(
                     },
                     valueRange = 34f..64f
                 )
+            }
+        }
+
+        SidepanelSectionLabel("Enabled Apps")
+
+        if (applistApps.isEmpty()) {
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = scheme.surfaceContainerHigh,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    text = "Enable apps in App List first to bind this macro per app.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = scheme.onSurfaceVariant,
+                    modifier = Modifier.padding(16.dp)
+                )
+            }
+        } else {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                applistApps.chunked(2).forEach { pair ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        pair.forEach { (pkg, label) ->
+                            val checked = pkg in current.enabledPackages
+                            val cardBg by animateColorAsState(
+                                targetValue = if (checked) scheme.primaryContainer else scheme.surfaceContainerHigh,
+                                animationSpec = tween(200),
+                                label = "GsMacroAppBg"
+                            )
+                            val cardFg by animateColorAsState(
+                                targetValue = if (checked) scheme.onPrimaryContainer else scheme.onSurface,
+                                animationSpec = tween(200),
+                                label = "GsMacroAppFg"
+                            )
+                            Surface(
+                                shape = RoundedCornerShape(18.dp),
+                                color = cardBg,
+                                contentColor = cardFg,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(18.dp))
+                                    .clickable {
+                                        val nextSet = if (checked) {
+                                            current.enabledPackages - pkg
+                                        } else {
+                                            current.enabledPackages + pkg
+                                        }
+                                        val updated = ZXSidePanelConfigStore.updateTouchMacroEnabledPackages(
+                                            context,
+                                            current.id,
+                                            nextSet
+                                        )
+                                        macro = updated.firstOrNull { it.id == macroId }
+                                    }
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    SidepanelPackageIcon(
+                                        packageName = pkg,
+                                        fallbackIcon = Icons.Rounded.TouchApp,
+                                        contentDescription = label
+                                    )
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = label,
+                                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                                            color = cardFg,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Text(
+                                            text = if (checked) "Enabled" else "Off",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = cardFg.copy(alpha = 0.72f),
+                                            maxLines = 1
+                                        )
+                                    }
+                                    if (checked) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Check,
+                                            contentDescription = null,
+                                            tint = scheme.primary,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        if (pair.size == 1) {
+                            Spacer(modifier = Modifier.weight(1f))
+                        }
+                    }
+                }
             }
         }
 
