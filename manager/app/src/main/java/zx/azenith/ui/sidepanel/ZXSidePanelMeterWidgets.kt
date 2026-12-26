@@ -72,6 +72,8 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
@@ -191,64 +193,104 @@ internal fun FpsMeterWidget(
             AnimatedContent(
                 targetState = finished,
                 transitionSpec = {
-                    fadeIn(animationSpec = tween(200)) togetherWith
-                        fadeOut(animationSpec = tween(200))
+                    (fadeIn(animationSpec = tween(220)) +
+                        scaleIn(initialScale = 0.96f, animationSpec = tween(220))) togetherWith
+                        (fadeOut(animationSpec = tween(160)) +
+                            scaleOut(targetScale = 0.96f, animationSpec = tween(160)))
                 },
                 label = "FrameRateRow"
             ) { isFinishedState ->
                 if (isFinishedState) {
                     val outcome = state.recordFinishedOutcome
-                    val (container, content, label) = when (outcome) {
-                        "too_short" -> Triple(
-                            scheme.surfaceContainerHighest,
-                            scheme.onSurfaceVariant,
-                            "Too short, not saved"
-                        )
-                        "incomplete" -> Triple(
-                            scheme.tertiaryContainer,
-                            scheme.onTertiaryContainer,
-                            "Saved (incomplete)"
-                        )
-                        else -> Triple(
-                            scheme.primaryContainer,
-                            scheme.onPrimaryContainer,
-                            "Saved"
-                        )
+                    val isSaved = outcome != "too_short" && outcome != "incomplete"
+                    val container = when (outcome) {
+                        "too_short" -> scheme.errorContainer
+                        "incomplete" -> scheme.tertiaryContainer
+                        else -> scheme.primaryContainer
+                    }
+                    val content = when (outcome) {
+                        "too_short" -> scheme.onErrorContainer
+                        "incomplete" -> scheme.onTertiaryContainer
+                        else -> scheme.onPrimaryContainer
+                    }
+                    val iconName = when (outcome) {
+                        "too_short" -> "close"
+                        "incomplete" -> "warning"
+                        else -> "check"
+                    }
+                    val titleText = when (outcome) {
+                        "too_short" -> "Recording discarded"
+                        else -> "Recording saved"
+                    }
+                    val subtitleText = when (outcome) {
+                        "too_short" -> "Too short to save"
+                        "incomplete" -> "Partial session data"
+                        else -> "Ready in Framerate Data"
+                    }
+                    val chipText = when (outcome) {
+                        "too_short" -> "Discarded"
+                        "incomplete" -> "Partial"
+                        else -> "Saved"
                     }
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .then(
-                                if (isMerged) Modifier.padding(start = 4.dp, end = 4.dp, top = 2.dp)
+                                if (isMerged) Modifier.padding(start = 2.dp, end = 2.dp)
                                 else Modifier
                             ),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text(
-                            text = "Recording finished",
-                            style = MaterialTheme.typography.titleSmall,
-                            color = content,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f)
-                        )
                         Row(
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(end = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Icon(
-                                imageVector = ZXSidePanelIcons.get("check"),
-                                contentDescription = null,
-                                tint = content,
-                                modifier = Modifier.size(14.dp)
-                            )
+                            SidePanelMorphBadge(
+                                active = isSaved,
+                                inactiveShape = SidePanelExpressiveShapes.Cookie9,
+                                activeShape = SidePanelExpressiveShapes.SoftBurst,
+                                containerColor = container,
+                                size = 38.dp
+                            ) {
+                                Icon(
+                                    imageVector = ZXSidePanelIcons.get(iconName),
+                                    contentDescription = null,
+                                    tint = content,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(
+                                    text = titleText,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = scheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = subtitleText,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = scheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                        Surface(
+                            shape = CircleShape,
+                            color = container
+                        ) {
                             Text(
-                                text = label,
-                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                text = chipText,
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                                 color = content,
                                 maxLines = 1,
-                                softWrap = false
+                                softWrap = false,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
                             )
                         }
                     }
