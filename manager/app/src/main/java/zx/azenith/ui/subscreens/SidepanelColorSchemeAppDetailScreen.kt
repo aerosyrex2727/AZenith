@@ -39,6 +39,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -179,7 +180,9 @@ fun SidepanelColorSchemeAppDetailScreen(
 
             item {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 44.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -194,7 +197,6 @@ fun SidepanelColorSchemeAppDetailScreen(
                             color = colorScheme.secondaryContainer,
                             contentColor = colorScheme.onSecondaryContainer,
                             modifier = Modifier
-                                .padding(top = 8.dp)
                                 .clip(CircleShape)
                                 .clickable(onClick = onResetAll)
                         ) {

@@ -44,6 +44,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -470,7 +471,9 @@ fun SidepanelCrosshairAppDetailScreen(
 
             item {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 34.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -485,7 +488,6 @@ fun SidepanelCrosshairAppDetailScreen(
                             color = scheme.secondaryContainer,
                             contentColor = scheme.onSecondaryContainer,
                             modifier = Modifier
-                                .padding(top = 4.dp)
                                 .clip(CircleShape)
                                 .clickable {
                                     updateCh { it.copy(size = 28f, thickness = 3f, gap = 6f) }
