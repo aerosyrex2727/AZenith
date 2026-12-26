@@ -131,6 +131,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -666,8 +667,7 @@ internal fun ZXGameSpaceAppSettingsOverlay(
                                                     text = when {
                                                         !localMasterOn -> stringResource(R.string.gamespace_untuned)
                                                         overrideCount == 0 -> "Using global"
-                                                        overrideCount == 1 -> "1 override"
-                                                        else -> "$overrideCount overrides"
+                                                        else -> pluralStringResource(R.plurals.gamespace_override_count, overrideCount, overrideCount)
                                                     },
                                                     style = MaterialTheme.typography.labelSmall.copy(
                                                         fontWeight = FontWeight.Bold
@@ -696,7 +696,7 @@ internal fun ZXGameSpaceAppSettingsOverlay(
                                                 )
                                                 Spacer(Modifier.width(5.dp))
                                                 Text(
-                                                    text = "Reset overrides",
+                                                    text = stringResource(R.string.gamespace_reset_overrides),
                                                     style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold)
                                                 )
                                             }
@@ -759,7 +759,7 @@ internal fun ZXGameSpaceAppSettingsOverlay(
                                                 maxLines = 1
                                             )
                                             Text(
-                                                text = if (localMasterOn) "Active profile hooks" else "Tap to enable tuning",
+                                                text = if (localMasterOn) stringResource(R.string.gamespace_active_profile_hooks) else "Tap to enable tuning",
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = if (localMasterOn) {
                                                     scheme.onPrimaryContainer.copy(alpha = 0.8f)
@@ -1097,14 +1097,14 @@ internal fun ZXGameSpaceAppSettingsOverlay(
                                             modifier = Modifier.padding(bottom = 2.dp)
                                         ) {
                                             Text(
-                                                text = "App Configuration",
+                                                text = stringResource(R.string.gamespace_app_configuration),
                                                 style = MaterialTheme.typography.headlineSmall.copy(
                                                     fontWeight = FontWeight.Bold
                                                 ),
                                                 color = scheme.onSurface
                                             )
                                             Text(
-                                                text = "Per-app performance, display, and rendering overrides",
+                                                text = stringResource(R.string.gamespace_app_configuration_desc),
                                                 style = MaterialTheme.typography.bodySmall,
                                                 color = scheme.onSurfaceVariant
                                             )
@@ -1714,7 +1714,7 @@ internal fun ZXGameSpaceWallpaperOverlay(
                                             gamepadFocusable = false
                                         )
                                         Text(
-                                            text = if (isHome) "Home Wallpaper" else "Game Wallpaper",
+                                            text = stringResource(if (isHome) R.string.gamespace_home_wallpaper else R.string.gamespace_game_wallpaper),
                                             style = MaterialTheme.typography.titleMedium.copy(
                                                 fontWeight = FontWeight.ExtraBold
                                             ),
@@ -1771,7 +1771,7 @@ internal fun ZXGameSpaceWallpaperOverlay(
                                             }
                                             Column(modifier = Modifier.weight(1f)) {
                                                 Text(
-                                                    text = if (isHome) "Home Stage" else (resolvedApp?.label ?: appDetails.first),
+                                                    text = if (isHome) stringResource(R.string.gamespace_home_stage) else (resolvedApp?.label ?: appDetails.first),
                                                     style = MaterialTheme.typography.titleSmall.copy(
                                                         fontWeight = FontWeight.Bold
                                                     ),
@@ -2107,7 +2107,7 @@ internal fun ZXGameSpaceWallpaperOverlay(
                                     modifier = Modifier.padding(bottom = 2.dp)
                                 ) {
                                     Text(
-                                        text = if (isHome) "Home Stage Artwork" else "Stage Media Artwork",
+                                        text = stringResource(if (isHome) R.string.gamespace_home_stage_artwork else R.string.gamespace_stage_media_artwork),
                                         style = MaterialTheme.typography.headlineSmall.copy(
                                             fontWeight = FontWeight.Bold
                                         ),
@@ -2115,10 +2115,10 @@ internal fun ZXGameSpaceWallpaperOverlay(
                                     )
                                     Text(
                                         text = when {
-                                            isHome -> if (customUri != null) "Custom wallpaper configured for Home Stage" else "Default atmospheric wallpaper active"
-                                            !isOverrideActive -> "Default game dynamic icon artwork"
+                                            isHome -> if (customUri != null) stringResource(R.string.gamespace_home_stage_custom_desc) else "Default atmospheric wallpaper active"
+                                            !isOverrideActive -> stringResource(R.string.gamespace_stage_default_art_desc)
                                             customUri != null -> "Custom wallpaper active for this game"
-                                            else -> "Default game dynamic icon artwork"
+                                            else -> stringResource(R.string.gamespace_stage_default_art_desc)
                                         },
                                         style = MaterialTheme.typography.bodySmall,
                                         color = scheme.onSurfaceVariant
@@ -2386,7 +2386,7 @@ internal fun ZXGameSpaceWallpaperOverlay(
                                                 }
                                                 Column(modifier = Modifier.weight(1f)) {
                                                     Text(
-                                                        text = "Dimming Layer",
+                                                        text = stringResource(R.string.gamespace_dimming_layer),
                                                         style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
                                                         color = scheme.onSurface,
                                                         maxLines = 1,
@@ -2432,7 +2432,7 @@ internal fun ZXGameSpaceWallpaperOverlay(
                                                             .clickable(onClick = toggleFollow)
                                                     ) {
                                                         Text(
-                                                            text = if (isFollowSystem) "System" else "$wallpaperDim%",
+                                                            text = if (isFollowSystem) stringResource(R.string.common_system) else "$wallpaperDim%",
                                                             style = MaterialTheme.typography.labelSmall.copy(
                                                                 fontWeight = FontWeight.Bold,
                                                                 fontFeatureSettings = "tnum"
@@ -2491,9 +2491,9 @@ internal fun ZXGameSpaceWallpaperOverlay(
                                     // Card 2: Wallpaper Blur
                                     GameSpaceAppSliderCard(
                                         icon = Icons.Rounded.BlurOn,
-                                        title = "Wallpaper Blur",
-                                        subtitle = "Depth-of-field blur",
-                                        badgeText = if (wallpaperBlur == 0) "Sharp" else "$wallpaperBlur dp",
+                                        title = stringResource(R.string.gamespace_wallpaper_blur),
+                                        subtitle = stringResource(R.string.gamespace_blur_desc),
+                                        badgeText = if (wallpaperBlur == 0) stringResource(R.string.gamespace_blur_sharp) else "$wallpaperBlur dp",
                                         isActive = wallpaperBlur > 0,
                                         sliderValue = wallpaperBlur.toFloat(),
                                         valueRange = 0f..25f,
