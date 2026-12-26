@@ -915,6 +915,7 @@ private fun ConnectedFilledSlider(
 ) {
     val scheme = MaterialTheme.colorScheme
     val haptic = LocalHapticFeedback.current
+    val pagerLock = LocalSidePanelPagerLock.current
     var lastHapticBucket by remember { mutableIntStateOf(-1) }
     val clamped = value.coerceIn(0f, 1f)
 
@@ -999,25 +1000,13 @@ private fun ConnectedFilledSlider(
             .height(40.dp)
             .clip(CircleShape)
             .background(scheme.surfaceContainerHighest)
-            .pointerInput(minFraction) {
-                detectTapGestures { offset ->
-                    emitFromX(offset.x, size.width.toFloat())
-                    onValueChangeFinished()
-                }
-            }
-            .pointerInput(minFraction) {
-                detectHorizontalDragGestures(
-                    onDragStart = { offset ->
-                        emitFromX(offset.x, size.width.toFloat())
-                    },
-                    onHorizontalDrag = { change, _ ->
-                        change.consume()
-                        emitFromX(change.position.x, size.width.toFloat())
-                    },
-                    onDragEnd = { onValueChangeFinished() },
-                    onDragCancel = { onValueChangeFinished() }
-                )
-            },
+            .sidePanelSliderDrag(
+                minFraction,
+                enabled = true,
+                onPagerLock = pagerLock,
+                onDragAt = { x, w -> emitFromX(x, w) },
+                onDragFinish = { onValueChangeFinished() }
+            ),
         contentAlignment = Alignment.CenterStart
     ) {
         // Base content (visible on unfilled track)

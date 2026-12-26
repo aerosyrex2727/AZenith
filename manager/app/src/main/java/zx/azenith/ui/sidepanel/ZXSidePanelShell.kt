@@ -1622,6 +1622,7 @@ private fun MainSidepanelContent(
                     val pagerState = rememberPagerState(
                         initialPage = destinationOrder.indexOf(state.activeDestination).coerceAtLeast(0)
                     ) { destinationOrder.size }
+                    var pagerLockedBySlider by remember { mutableStateOf(false) }
 
                     LaunchedEffect(state.activeDestination) {
                         val targetPage = destinationOrder.indexOf(state.activeDestination).coerceAtLeast(0)
@@ -1637,33 +1638,38 @@ private fun MainSidepanelContent(
                         }
                     }
 
-                    HorizontalPager(
-                        state = pagerState,
-                        modifier = Modifier.fillMaxSize(),
-                        beyondViewportPageCount = 2
-                    ) { page ->
-                        when (page) {
-                            0 -> {
-                                SidePanelNormalFeedList(
-                                    blocks = dashboardBlocks,
-                                    state = state,
-                                    listState = feedListState,
-                                    emptyTitle = "No widgets on home screen",
-                                    emptySubtitle = "Drag or add widgets from the widget library"
-                                )
-                            }
-                            1 -> {
-                                SidePanelQuickSettingsGrid(
-                                    state = state,
-                                    listState = quickSettingsListState
-                                )
-                            }
-                            2 -> {
-                                PanelCustomizationContent(
-                                    state = state,
-                                    blurSupported = state.blurSupported,
-                                    onConfigureWidgets = { state.toggleEditMode(true) }
-                                )
+                    CompositionLocalProvider(
+                        LocalSidePanelPagerLock provides { locked -> pagerLockedBySlider = locked }
+                    ) {
+                        HorizontalPager(
+                            state = pagerState,
+                            userScrollEnabled = !pagerLockedBySlider,
+                            modifier = Modifier.fillMaxSize(),
+                            beyondViewportPageCount = 2
+                        ) { page ->
+                            when (page) {
+                                0 -> {
+                                    SidePanelNormalFeedList(
+                                        blocks = dashboardBlocks,
+                                        state = state,
+                                        listState = feedListState,
+                                        emptyTitle = "No widgets on home screen",
+                                        emptySubtitle = "Drag or add widgets from the widget library"
+                                    )
+                                }
+                                1 -> {
+                                    SidePanelQuickSettingsGrid(
+                                        state = state,
+                                        listState = quickSettingsListState
+                                    )
+                                }
+                                2 -> {
+                                    PanelCustomizationContent(
+                                        state = state,
+                                        blurSupported = state.blurSupported,
+                                        onConfigureWidgets = { state.toggleEditMode(true) }
+                                    )
+                                }
                             }
                         }
                     }
@@ -2332,6 +2338,7 @@ private fun PanelSettingSlider(
 ) {
     val scheme = MaterialTheme.colorScheme
     val haptic = LocalHapticFeedback.current
+    val pagerLock = LocalSidePanelPagerLock.current
     val span = (range.last - range.first).coerceAtLeast(1)
     val clamped = ((value - range.first).toFloat() / span.toFloat()).coerceIn(0f, 1f)
     var lastHapticVal by remember { mutableIntStateOf(value) }
@@ -2366,24 +2373,12 @@ private fun PanelSettingSlider(
             .height(36.dp)
             .clip(CircleShape)
             .background(scheme.surfaceContainerHighest.copy(alpha = if (enabled) 1f else 0.5f))
-            .pointerInput(enabled, range) {
-                if (!enabled) return@pointerInput
-                detectTapGestures { offset ->
-                    emitFromX(offset.x, size.width.toFloat())
-                }
-            }
-            .pointerInput(enabled, range) {
-                if (!enabled) return@pointerInput
-                detectHorizontalDragGestures(
-                    onDragStart = { offset ->
-                        emitFromX(offset.x, size.width.toFloat())
-                    },
-                    onHorizontalDrag = { change, _ ->
-                        change.consume()
-                        emitFromX(change.position.x, size.width.toFloat())
-                    }
-                )
-            },
+            .sidePanelSliderDrag(
+                range,
+                enabled = enabled,
+                onPagerLock = pagerLock,
+                onDragAt = { x, w -> emitFromX(x, w) }
+            ),
         contentAlignment = Alignment.CenterStart
     ) {
         val fillWidth = maxWidth * clamped
