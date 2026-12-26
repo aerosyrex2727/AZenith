@@ -3218,8 +3218,12 @@ class ZXSidePanelService : Service(), LifecycleOwner, ViewModelStoreOwner, Saved
             }
             "bypass_charging" -> {
                 panelState.isBypassChargingActive = nextActive
+                panelState.setQuickToolActive("bypass_charging", nextActive)
                 serviceScope.launch(Dispatchers.IO) {
-                    ConfigUtils.setBool("standby_chg", nextActive)
+                    val appliedViaSession = AZenithIpcClient.setSessionBypass(nextActive)
+                    if (!appliedViaSession) {
+                        ConfigUtils.setBool("standby_chg", nextActive)
+                    }
                 }
             }
             "screenshot" -> {
@@ -3506,7 +3510,11 @@ class ZXSidePanelService : Service(), LifecycleOwner, ViewModelStoreOwner, Saved
                         else -> cfg.autoMode
                     }
                     val liteEnabled = PropertyUtils.get(LITE_PROP, "0") == "1"
-                    val bypassActive = cfg.standbyChg
+                    val bypassActive = if (daemonIpcUp) {
+                        AZenithIpcClient.bypassActive.value ?: cfg.standbyChg
+                    } else {
+                        cfg.standbyChg
+                    }
 
                     // Video screen recorder state (archdaemon-owned via Binder IPC or API/screenrec_state).
                     val screenRecStateText = if (daemonIpcUp) {
