@@ -1623,19 +1623,43 @@ private fun MainSidepanelContent(
                         initialPage = destinationOrder.indexOf(state.activeDestination).coerceAtLeast(0)
                     ) { destinationOrder.size }
                     var pagerLockedBySlider by remember { mutableStateOf(false) }
+                    var programmaticTargetPage by remember { mutableStateOf<Int?>(null) }
+                    val pagerJumpAlpha = remember { Animatable(1f) }
 
                     LaunchedEffect(state.activeDestination) {
                         val targetPage = destinationOrder.indexOf(state.activeDestination).coerceAtLeast(0)
                         if (pagerState.currentPage != targetPage) {
-                            pagerState.animateScrollToPage(targetPage)
+                            programmaticTargetPage = targetPage
+                            try {
+                                if (abs(targetPage - pagerState.currentPage) > 1) {
+                                    pagerJumpAlpha.animateTo(0.35f, tween(65))
+                                    pagerState.scrollToPage(targetPage)
+                                    pagerJumpAlpha.animateTo(1f, tween(140))
+                                } else {
+                                    pagerJumpAlpha.snapTo(1f)
+                                    pagerState.animateScrollToPage(targetPage)
+                                }
+                            } finally {
+                                if (programmaticTargetPage == targetPage) {
+                                    programmaticTargetPage = null
+                                }
+                                if (pagerJumpAlpha.value < 1f) {
+                                    pagerJumpAlpha.snapTo(1f)
+                                }
+                            }
                         }
                     }
 
-                    LaunchedEffect(pagerState.settledPage) {
-                        val targetDest = destinationOrder.getOrElse(pagerState.settledPage) { "dashboard" }
-                        if (state.activeDestination != targetDest) {
-                            state.activeDestination = targetDest
-                        }
+                    LaunchedEffect(pagerState) {
+                        snapshotFlow { pagerState.settledPage to pagerState.isScrollInProgress }
+                            .collect { (settled, scrolling) ->
+                                if (!scrolling && programmaticTargetPage == null) {
+                                    val targetDest = destinationOrder.getOrElse(settled) { "dashboard" }
+                                    if (state.activeDestination != targetDest) {
+                                        state.activeDestination = targetDest
+                                    }
+                                }
+                            }
                     }
 
                     CompositionLocalProvider(
@@ -1644,7 +1668,9 @@ private fun MainSidepanelContent(
                         HorizontalPager(
                             state = pagerState,
                             userScrollEnabled = !pagerLockedBySlider,
-                            modifier = Modifier.fillMaxSize(),
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .graphicsLayer { alpha = pagerJumpAlpha.value },
                             beyondViewportPageCount = 2
                         ) { page ->
                             when (page) {
