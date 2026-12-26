@@ -18,6 +18,8 @@
 
 package zx.azenith.ui.sidepanel
 
+import zx.azenith.R
+
 import zx.azenith.RefreshRateReceiver
 import zx.azenith.ipc.AZenithIpcClient
 import zx.azenith.ui.gamespace.ZXFloatingAppManager
@@ -3208,9 +3210,9 @@ class ZXSidePanelService : Service(), LifecycleOwner, ViewModelStoreOwner, Saved
                     val afterKb = readMemAvailableKb()
                     val freedMb = ((afterKb - beforeKb) / 1024L).coerceAtLeast(0L)
                     val msg = if (freedMb > 0L) {
-                        "Memory cleaned — freed $freedMb MB"
+                        getString(R.string.sidepanel_memory_cleaned_freed, freedMb)
                     } else {
-                        "Memory cleaned"
+                        getString(R.string.sidepanel_memory_cleaned)
                     }
                     withContext(Dispatchers.Main) {
                         panelState.showToast(msg, "cleaning_services")
@@ -4179,7 +4181,7 @@ class ZXSidePanelService : Service(), LifecycleOwner, ViewModelStoreOwner, Saved
         panelState.touchRecords.add(newItem)
         saveTouchRecords()
         syncTouchTriggerOverlays()
-        panelState.showToast("Saved ${newItem.name}", "touch_app")
+        panelState.showToast(getString(R.string.touchmacro_saved_toast, newItem.name), "touch_app")
     }
 
     private fun discardPendingTouchRecord() {
