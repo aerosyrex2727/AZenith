@@ -2942,16 +2942,36 @@ class ZXSidePanelService : Service(), LifecycleOwner, ViewModelStoreOwner, Saved
     }
 
     private fun applyRefreshRate(hz: Int) {
-        runCatching {
-            val intent = Intent(this, RefreshRateReceiver::class.java).apply {
-                action = "zx.azenith.SET_FPS"
-                putExtra("fps", hz)
-            }
-            sendBroadcast(intent)
-        }
         refreshRateTimeoutJob?.cancel()
         refreshRateTimeoutJob = serviceScope.launch {
-            delay(2200L)
+            withContext(Dispatchers.IO) {
+                RefreshRateReceiver.applyRefreshRateDirect(hz)
+            }
+
+            // Poll active display Hz so we finish promptly even if DisplayListener lags,
+            // and retry once after ~600ms if vendor VRR / touch-boost overrode the first switch.
+            var retried = false
+            for (step in 1..11) {
+                delay(200L)
+                val actual = readCurrentDisplayHz()
+                if (actual != null && actual > 0) {
+                    panelState.currentRefreshRate = actual
+                    if (kotlin.math.abs(actual - hz) <= 2) {
+                        if (panelState.pendingRefreshRateHz == hz) {
+                            panelState.pendingRefreshRateHz = null
+                        }
+                        refreshRateTimeoutJob = null
+                        return@launch
+                    }
+                }
+                if (!retried && step == 3) {
+                    retried = true
+                    withContext(Dispatchers.IO) {
+                        RefreshRateReceiver.applyRefreshRateDirect(hz)
+                    }
+                }
+            }
+
             readCurrentDisplayHz()?.let { actual ->
                 panelState.currentRefreshRate = actual
             }
