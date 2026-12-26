@@ -94,6 +94,7 @@ object AZenithIpcClient {
     private const val SYS_TX_REGISTER_CALLBACK = IBinder.FIRST_CALL_TRANSACTION + 1
     private const val SYS_TX_UNREGISTER_CALLBACK = IBinder.FIRST_CALL_TRANSACTION + 2
     private const val SYS_TX_SET_WANT_FPS_STREAM = IBinder.FIRST_CALL_TRANSACTION + 3
+    private const val SYS_TX_SET_REFRESH_RATE = IBinder.FIRST_CALL_TRANSACTION + 4
 
     private const val SYS_CB_ON_SNAPSHOT = IBinder.FIRST_CALL_TRANSACTION
     private const val SYS_CB_ON_GAME_INFO_CHANGED = IBinder.FIRST_CALL_TRANSACTION + 1
@@ -286,6 +287,32 @@ object AZenithIpcClient {
                 handleSysDisconnected()
                 scheduleSysReconnect()
             }
+        }
+    }
+
+    fun setRefreshRate(fps: Int): Boolean {
+        val binder = sysBinder ?: return false
+        val data = Parcel.obtain()
+        val reply = Parcel.obtain()
+        return try {
+            data.writeInterfaceToken(SYS_DESCRIPTOR)
+            data.writeInt(fps)
+            if (!binder.transact(SYS_TX_SET_REFRESH_RATE, data, reply, 0)) {
+                return false
+            }
+            reply.readException()
+            reply.readInt() != 0
+        } catch (e: android.os.DeadObjectException) {
+            Log.w(TAG, "$SYS_SERVICE setRefreshRate($fps) dead binder: ${e.message}")
+            handleSysDisconnected()
+            scheduleSysReconnect()
+            false
+        } catch (t: Throwable) {
+            Log.d(TAG, "$SYS_SERVICE setRefreshRate($fps) unavailable: ${t.message}")
+            false
+        } finally {
+            data.recycle()
+            reply.recycle()
         }
     }
 
