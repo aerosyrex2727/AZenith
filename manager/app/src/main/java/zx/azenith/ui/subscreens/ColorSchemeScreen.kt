@@ -580,7 +580,7 @@ private fun LazyListScope.schemeItems(
                             modifier = Modifier.size(14.dp)
                         )
                         Text(
-                            text = "Reset",
+                            text = stringResource(R.string.common_reset),
                             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold)
                         )
                     }
