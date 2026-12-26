@@ -54,6 +54,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -1158,15 +1159,18 @@ internal fun ZXGameSpaceAppSettingsOverlay(
                                             }
                                         }
 
-                                        // 2-column Bento grid matching GameSpace Settings
+                                        // 2-column Bento grid matching GameSpace Settings (equalized row heights)
                                         optionCards.chunked(2).forEach { pair ->
                                             Row(
-                                                modifier = Modifier.fillMaxWidth(),
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .height(IntrinsicSize.Min),
                                                 horizontalArrangement = Arrangement.spacedBy(12.dp)
                                             ) {
                                                 pair.forEach { spec ->
                                                     val cardMod = Modifier
                                                         .weight(1f)
+                                                        .fillMaxHeight()
                                                         .then(
                                                             if (spec.isFirst) {
                                                                 Modifier
@@ -1207,7 +1211,9 @@ internal fun ZXGameSpaceAppSettingsOverlay(
                                             val downscaleIsOff = displayConfig.resolution_downscale == "default"
 
                                             Row(
-                                                modifier = Modifier.fillMaxWidth(),
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .height(IntrinsicSize.Min),
                                                 horizontalArrangement = Arrangement.spacedBy(12.dp)
                                             ) {
                                                 GameSpaceAppSliderCard(
@@ -1224,7 +1230,9 @@ internal fun ZXGameSpaceAppSettingsOverlay(
                                                         val value = rawDownscaleSteps[downscaleSliderPos.toInt()]
                                                         viewModel.updateSetting(pkg, "resolution_downscale", value)
                                                     },
-                                                    modifier = Modifier.weight(1f)
+                                                    modifier = Modifier
+                                                        .weight(1f)
+                                                        .fillMaxHeight()
                                                 )
                                                 GameSpaceAppSliderCard(
                                                     icon = Icons.Rounded.Speed,
@@ -1241,7 +1249,9 @@ internal fun ZXGameSpaceAppSettingsOverlay(
                                                         val value = rawFpsSteps[fpsSliderPos.toInt()]
                                                         viewModel.updateSetting(pkg, "resolution_fps", value)
                                                     },
-                                                    modifier = Modifier.weight(1f)
+                                                    modifier = Modifier
+                                                        .weight(1f)
+                                                        .fillMaxHeight()
                                                 )
                                             }
                                         }
@@ -2333,10 +2343,12 @@ internal fun ZXGameSpaceWallpaperOverlay(
                                     }
                                 }
 
-                                // 2-column Bento Slider Cards: Dimming Layer + Wallpaper Blur
+                                // 2-column Bento Slider Cards: Dimming Layer + Wallpaper Blur (equalized heights)
                                 val isFollowSystem = !isHome && wallpaperDim < 0
                                 Row(
-                                    modifier = Modifier.fillMaxWidth(),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(IntrinsicSize.Min),
                                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                                 ) {
                                     // Card 1: Dimming Layer
@@ -2345,13 +2357,13 @@ internal fun ZXGameSpaceWallpaperOverlay(
                                         color = scheme.surfaceContainerHigh.copy(alpha = 0.85f),
                                         modifier = Modifier
                                             .weight(1f)
-                                            .animateContentSize(motion.defaultSpatialSpec())
+                                            .fillMaxHeight()
                                     ) {
                                         Column(
                                             modifier = Modifier
-                                                .fillMaxWidth()
+                                                .fillMaxSize()
                                                 .padding(14.dp),
-                                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                                            verticalArrangement = Arrangement.SpaceBetween
                                         ) {
                                             Row(
                                                 modifier = Modifier.fillMaxWidth(),
@@ -2446,36 +2458,33 @@ internal fun ZXGameSpaceWallpaperOverlay(
                                                 }
                                             }
 
-                                            AnimatedVisibility(
-                                                visible = !isFollowSystem,
-                                                enter = expandVertically(motion.defaultSpatialSpec()) + fadeIn(motion.defaultEffectsSpec()),
-                                                exit = shrinkVertically(motion.defaultSpatialSpec()) + fadeOut(motion.defaultEffectsSpec())
-                                            ) {
-                                                ZenithSlider(
-                                                    value = wallpaperDim.toFloat(),
-                                                    onValueChange = { raw ->
-                                                        val snapped = ((raw / 5f).roundToInt() * 5).coerceIn(15, 100)
-                                                        if (snapped != wallpaperDim) {
-                                                            wallpaperDim = snapped
-                                                        }
-                                                    },
-                                                    onValueChangeFinished = {
-                                                        if (isHome) {
-                                                            context.getSharedPreferences("settings", Context.MODE_PRIVATE)
-                                                                .edit()
-                                                                .putInt("gamespace_wallpaper_dimming_intensity", wallpaperDim)
-                                                                .apply()
-                                                        } else {
-                                                            context.setGameWallpaperDim(pkg, wallpaperDim)
-                                                        }
-                                                    },
-                                                    valueRange = 15f..100f,
-                                                    steps = 16,
-                                                    modifier = Modifier
-                                                        .fillMaxWidth()
-                                                        .height(28.dp)
-                                                )
-                                            }
+                                            Spacer(Modifier.height(10.dp))
+
+                                            ZenithSlider(
+                                                value = if (isFollowSystem) systemDim.toFloat().coerceIn(15f, 100f) else wallpaperDim.toFloat(),
+                                                onValueChange = { raw ->
+                                                    val snapped = ((raw / 5f).roundToInt() * 5).coerceIn(15, 100)
+                                                    if (snapped != wallpaperDim) {
+                                                        wallpaperDim = snapped
+                                                    }
+                                                },
+                                                onValueChangeFinished = {
+                                                    if (isHome) {
+                                                        context.getSharedPreferences("settings", Context.MODE_PRIVATE)
+                                                            .edit()
+                                                            .putInt("gamespace_wallpaper_dimming_intensity", wallpaperDim)
+                                                            .apply()
+                                                    } else {
+                                                        context.setGameWallpaperDim(pkg, wallpaperDim)
+                                                    }
+                                                },
+                                                valueRange = 15f..100f,
+                                                steps = 16,
+                                                enabled = !isFollowSystem,
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .height(28.dp)
+                                            )
                                         }
                                     }
 
@@ -2502,7 +2511,9 @@ internal fun ZXGameSpaceWallpaperOverlay(
                                                 context.setGameWallpaperBlur(pkg, wallpaperBlur)
                                             }
                                         },
-                                        modifier = Modifier.weight(1f)
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .fillMaxHeight()
                                     )
                                 }
                             }
@@ -2694,9 +2705,9 @@ private fun GameSpaceAppSliderCard(
     ) {
         Column(
             modifier = Modifier
-                .fillMaxWidth()
+                .fillMaxSize()
                 .padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            verticalArrangement = Arrangement.SpaceBetween
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -2729,7 +2740,7 @@ private fun GameSpaceAppSliderCard(
                         text = subtitle,
                         style = MaterialTheme.typography.bodySmall,
                         color = if (enabled) scheme.onSurfaceVariant else scheme.onSurfaceVariant.copy(alpha = 0.5f),
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
@@ -2750,6 +2761,7 @@ private fun GameSpaceAppSliderCard(
                     )
                 }
             }
+            Spacer(Modifier.height(10.dp))
             ZenithSlider(
                 value = sliderValue,
                 onValueChange = onValueChange,
