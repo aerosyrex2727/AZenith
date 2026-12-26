@@ -19,13 +19,26 @@
 package zx.azenith.ui.sidepanel
 
 import android.os.SystemClock
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColor
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDp
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.updateTransition
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -63,6 +76,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -705,156 +719,221 @@ fun TouchRecordFloatingPill(
     }
     val timerText = String.format(Locale.US, "%02d:%02d", elapsedSec / 60, elapsedSec % 60)
 
+    val enterScale = remember { Animatable(0.86f) }
+    val enterAlpha = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        enterAlpha.animateTo(1f, tween(150))
+    }
+    LaunchedEffect(Unit) {
+        enterScale.animateTo(
+            1f,
+            animationSpec = spring(dampingRatio = 0.78f, stiffness = 480f)
+        )
+    }
+
+    val dotColor by animateColorAsState(
+        targetValue = when (phase) {
+            TouchRecPhase.RECORDING -> scheme.error
+            TouchRecPhase.REVIEW -> scheme.primary
+            else -> scheme.tertiary
+        },
+        animationSpec = tween(200),
+        label = "TouchRecDotColor"
+    )
+
+    val pulseTransition = rememberInfiniteTransition(label = "TouchRecDotPulse")
+    val pulseAlpha by pulseTransition.animateFloat(
+        initialValue = 1f,
+        targetValue = 0.35f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 650, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "TouchRecPulseAlpha"
+    )
+    val pulseScale by pulseTransition.animateFloat(
+        initialValue = 1f,
+        targetValue = 0.82f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 650, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "TouchRecPulseScale"
+    )
+
     Surface(
         shape = CircleShape,
-        color = scheme.surfaceContainerHigh.copy(alpha = 0.95f),
+        color = scheme.surfaceContainerHigh.copy(alpha = 0.92f),
         contentColor = scheme.onSurface,
-        shadowElevation = 8.dp
+        shadowElevation = 4.dp,
+        modifier = Modifier
+            .graphicsLayer {
+                scaleX = enterScale.value
+                scaleY = enterScale.value
+                alpha = enterAlpha.value
+            }
+            .animateContentSize(animationSpec = spring(dampingRatio = 0.85f, stiffness = 460f))
     ) {
         Row(
-            modifier = Modifier.padding(start = 12.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+            modifier = Modifier.padding(start = 9.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            val dotColor = when (phase) {
-                TouchRecPhase.RECORDING -> scheme.error
-                TouchRecPhase.REVIEW -> scheme.primary
-                else -> scheme.tertiary
-            }
             Box(
                 modifier = Modifier
-                    .size(9.dp)
+                    .size(7.dp)
+                    .graphicsLayer {
+                        if (phase == TouchRecPhase.RECORDING) {
+                            alpha = pulseAlpha
+                            scaleX = pulseScale
+                            scaleY = pulseScale
+                        }
+                    }
                     .clip(CircleShape)
                     .background(dotColor)
             )
 
-            when (phase) {
-                TouchRecPhase.STANDBY -> {
-                    Text(
-                        text = "Standby • Touch screen",
-                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                        color = scheme.onSurface
-                    )
-                    Surface(
-                        shape = CircleShape,
-                        color = scheme.surfaceContainerHighest,
-                        contentColor = scheme.onSurface,
-                        modifier = Modifier
-                            .height(28.dp)
-                            .clip(CircleShape)
-                            .clickable(onClick = onCancel)
-                    ) {
-                        Box(
-                            modifier = Modifier.padding(horizontal = 10.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
+            AnimatedContent(
+                targetState = phase,
+                transitionSpec = {
+                    (fadeIn(tween(160)) + scaleIn(initialScale = 0.92f, animationSpec = tween(160))) togetherWith
+                        (fadeOut(tween(110)) + scaleOut(targetScale = 0.92f, animationSpec = tween(110)))
+                },
+                label = "TouchRecPillPhase"
+            ) { currentPhase ->
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    when (currentPhase) {
+                        TouchRecPhase.STANDBY -> {
                             Text(
-                                text = "Cancel",
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold)
+                                text = "Tap to record",
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                color = scheme.onSurface,
+                                maxLines = 1,
+                                softWrap = false
                             )
+                            Surface(
+                                shape = CircleShape,
+                                color = scheme.surfaceContainerHighest,
+                                contentColor = scheme.onSurfaceVariant,
+                                modifier = Modifier
+                                    .size(24.dp)
+                                    .clip(CircleShape)
+                                    .clickable(onClick = onCancel)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = ZXSidePanelIcons.get("close"),
+                                        contentDescription = "Cancel",
+                                        modifier = Modifier.size(13.dp)
+                                    )
+                                }
+                            }
                         }
+
+                        TouchRecPhase.RECORDING -> {
+                            Text(
+                                text = timerText,
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontWeight = FontWeight.Bold,
+                                    fontFeatureSettings = "tnum"
+                                ),
+                                color = scheme.onSurface,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                            Surface(
+                                shape = CircleShape,
+                                color = scheme.error,
+                                contentColor = scheme.onError,
+                                modifier = Modifier
+                                    .size(24.dp)
+                                    .clip(CircleShape)
+                                    .clickable(onClick = onStop)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = ZXSidePanelIcons.get("stop"),
+                                        contentDescription = "Stop",
+                                        modifier = Modifier.size(12.dp)
+                                    )
+                                }
+                            }
+                        }
+
+                        TouchRecPhase.REVIEW -> {
+                            Text(
+                                text = formatTouchDuration(state.pendingTouchRecDurationMs),
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontWeight = FontWeight.Bold,
+                                    fontFeatureSettings = "tnum"
+                                ),
+                                color = scheme.onSurface,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                            Surface(
+                                shape = CircleShape,
+                                color = scheme.surfaceContainerHighest,
+                                contentColor = scheme.onSurfaceVariant,
+                                modifier = Modifier
+                                    .size(24.dp)
+                                    .clip(CircleShape)
+                                    .clickable(onClick = onCancel)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = ZXSidePanelIcons.get("close"),
+                                        contentDescription = "Cancel",
+                                        modifier = Modifier.size(13.dp)
+                                    )
+                                }
+                            }
+                            Surface(
+                                shape = CircleShape,
+                                color = scheme.secondaryContainer,
+                                contentColor = scheme.onSecondaryContainer,
+                                modifier = Modifier
+                                    .size(24.dp)
+                                    .clip(CircleShape)
+                                    .clickable(onClick = onRetry)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = ZXSidePanelIcons.get("restart_alt"),
+                                        contentDescription = "Retry",
+                                        modifier = Modifier.size(13.dp)
+                                    )
+                                }
+                            }
+                            Surface(
+                                shape = CircleShape,
+                                color = scheme.primary,
+                                contentColor = scheme.onPrimary,
+                                modifier = Modifier
+                                    .height(24.dp)
+                                    .clip(CircleShape)
+                                    .clickable(onClick = onSave)
+                            ) {
+                                Box(
+                                    modifier = Modifier.padding(horizontal = 9.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = "Save",
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
+                                }
+                            }
+                        }
+
+                        TouchRecPhase.IDLE -> Unit
                     }
                 }
-
-                TouchRecPhase.RECORDING -> {
-                    Text(
-                        text = "REC $timerText",
-                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                        color = scheme.onSurface
-                    )
-                    Surface(
-                        shape = CircleShape,
-                        color = scheme.error,
-                        contentColor = scheme.onError,
-                        modifier = Modifier
-                            .height(28.dp)
-                            .clip(CircleShape)
-                            .clickable(onClick = onStop)
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Icon(
-                                imageVector = ZXSidePanelIcons.get("stop"),
-                                contentDescription = "Stop",
-                                modifier = Modifier.size(14.dp)
-                            )
-                            Text(
-                                text = "Stop",
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold)
-                            )
-                        }
-                    }
-                }
-
-                TouchRecPhase.REVIEW -> {
-                    Text(
-                        text = formatTouchDuration(state.pendingTouchRecDurationMs),
-                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                        color = scheme.onSurface
-                    )
-                    Surface(
-                        shape = CircleShape,
-                        color = scheme.surfaceContainerHighest,
-                        contentColor = scheme.onSurface,
-                        modifier = Modifier
-                            .height(28.dp)
-                            .clip(CircleShape)
-                            .clickable(onClick = onCancel)
-                    ) {
-                        Box(
-                            modifier = Modifier.padding(horizontal = 9.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = "Cancel",
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold)
-                            )
-                        }
-                    }
-                    Surface(
-                        shape = CircleShape,
-                        color = scheme.secondaryContainer,
-                        contentColor = scheme.onSecondaryContainer,
-                        modifier = Modifier
-                            .height(28.dp)
-                            .clip(CircleShape)
-                            .clickable(onClick = onRetry)
-                    ) {
-                        Box(
-                            modifier = Modifier.padding(horizontal = 9.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = "Retry",
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold)
-                            )
-                        }
-                    }
-                    Surface(
-                        shape = CircleShape,
-                        color = scheme.primary,
-                        contentColor = scheme.onPrimary,
-                        modifier = Modifier
-                            .height(28.dp)
-                            .clip(CircleShape)
-                            .clickable(onClick = onSave)
-                    ) {
-                        Box(
-                            modifier = Modifier.padding(horizontal = 10.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = "Save",
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold)
-                            )
-                        }
-                    }
-                }
-
-                TouchRecPhase.IDLE -> Unit
             }
         }
     }
