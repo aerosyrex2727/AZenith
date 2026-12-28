@@ -491,7 +491,6 @@ fun TweakScreen(
                                     {
                                         JumpRow(activeId = jumpPulse, entryId = "tweaks.disable_tweak") {
                                             ExpressiveSwitchItem(
-                                                icon = Icons.Filled.DeveloperBoardOff,
                                                 title = stringResource(R.string.disable_tweak),
                                                 summary = stringResource(R.string.disable_tweak_desc),
                                                 checked = isDisabled,
@@ -563,7 +562,6 @@ fun TweakScreen(
                                 {
                                     JumpRow(activeId = jumpPulse, entryId = "tweaks.perf_lite") {
                                         ExpressiveSwitchItem(
-                                            icon = Icons.Rounded.Bolt,
                                             title = stringResource(R.string.perf_lite_mode),
                                             summary = stringResource(R.string.perf_lite_mode_desc),
                                             checked = viewModel.liteState == true,
@@ -576,7 +574,6 @@ fun TweakScreen(
                                 {
                                     JumpRow(activeId = jumpPulse, entryId = "tweaks.fpsgo") {
                                         ExpressiveListItem(
-                                            leadingContent = { LeadingIcon(icon = Icons.Rounded.Speed) },
                                             onClick = {
                                                 if (isMediaTek) {
                                                     navController.navigate("fpsgoscreen")
@@ -627,7 +624,6 @@ fun TweakScreen(
                                 add {
                                     JumpRow(activeId = jumpPulse, entryId = "tweaks.game_preload") {
                                         ExpressiveSwitchItem(
-                                            icon = Icons.Rounded.RocketLaunch,
                                             title = stringResource(R.string.game_preload),
                                             summary = stringResource(R.string.game_preload_desc),
                                             checked = viewModel.preloadState == true,
@@ -641,7 +637,6 @@ fun TweakScreen(
                                     add {
                                         JumpRow(activeId = jumpPulse, entryId = "tweaks.memory_killer") {
                                             ExpressiveSwitchItem(
-                                                icon = Icons.Rounded.CleaningServices,
                                                 title = stringResource(R.string.memory_killer),
                                                 summary = stringResource(R.string.memory_killer_desc),
                                                 checked = viewModel.memKillerState == true,
@@ -656,7 +651,6 @@ fun TweakScreen(
                                     add {
                                         JumpRow(activeId = jumpPulse, entryId = "tweaks.app_priority") {
                                             ExpressiveSwitchItem(
-                                                icon = Icons.Rounded.SwapVerticalCircle,
                                                 title = stringResource(R.string.app_priority_control),
                                                 summary = stringResource(R.string.app_priority_control_desc),
                                                 checked = viewModel.appPriorState == true,
@@ -670,7 +664,6 @@ fun TweakScreen(
                                 add {
                                     JumpRow(activeId = jumpPulse, entryId = "tweaks.dnd") {
                                         ExpressiveSwitchItem(
-                                            icon = Icons.Rounded.DoNotDisturbOn,
                                             title = stringResource(R.string.dnd_mode_gaming),
                                             summary = stringResource(R.string.dnd_mode_gaming_desc),
                                             checked = viewModel.dndState == true,
@@ -684,7 +677,6 @@ fun TweakScreen(
                                     add {
                                         JumpRow(activeId = jumpPulse, entryId = "tweaks.fstrim") {
                                             ExpressiveSwitchItem(
-                                                icon = Icons.Outlined.ContentCut,
                                                 title = stringResource(R.string.trim_filesystem),
                                                 summary = stringResource(R.string.trim_filesystem_desc),
                                                 checked = viewModel.fstrimState == true,
@@ -698,7 +690,6 @@ fun TweakScreen(
                                 add {
                                     JumpRow(activeId = jumpPulse, entryId = "tweaks.governors") {
                                         ExpressiveListItem(
-                                            leadingContent = { LeadingIcon(icon = Icons.Filled.Ballot) },
                                             onClick = { navController.navigate("governorsettings") },
                                             headlineContent = { Text(stringResource(R.string.gov_settings)) },
                                             supportingContent = { Text(stringResource(R.string.gov_settingsdesc)) },
@@ -852,7 +843,6 @@ fun TweakScreen(
                                 {
                                     JumpRow(activeId = jumpPulse, entryId = "tweaks.bypass_charge") {
                                         ExpressiveListItem(
-                                            leadingContent = { LeadingIcon(icon = Icons.Filled.Cable) },
                                             onClick = { navController.navigate("bypasschg") },
                                             headlineContent = { Text(stringResource(R.string.bcharging)) },
                                             supportingContent = { Text(stringResource(R.string.bcharging_desc)) },
@@ -865,7 +855,6 @@ fun TweakScreen(
                                 {
                                     JumpRow(activeId = jumpPulse, entryId = "tweaks.thermalcore") {
                                         ExpressiveListItem(
-                                            leadingContent = { LeadingIcon(icon = Icons.Filled.ThermostatAuto) },
                                             onClick = { navController.navigate("thermalcore") },
                                             headlineContent = { Text(stringResource(R.string.thermalcore_service)) },
                                             supportingContent = {
@@ -920,7 +909,6 @@ fun TweakScreen(
                         {
                             JumpRow(activeId = jumpPulse, entryId = "tweaks.colors") {
                                 ExpressiveListItem(
-                                    leadingContent = { LeadingIcon(icon = Icons.Filled.FilterBAndW) },
                                     onClick = { navController.navigate("colorscheme") },
                                     headlineContent = { Text(stringResource(R.string.color_scheme)) },
                                     supportingContent = { Text(stringResource(R.string.schemecolordesc)) },
@@ -933,7 +921,6 @@ fun TweakScreen(
                         {
                             JumpRow(activeId = jumpPulse, entryId = "tweaks.prefs") {
                                 ExpressiveListItem(
-                                    leadingContent = { LeadingIcon(icon = Icons.Filled.AddToPhotos) },
                                     onClick = { navController.navigate("preferenced") },
                                     headlineContent = { Text(stringResource(R.string.prefs)) },
                                     supportingContent = { Text(stringResource(R.string.prefsdesc)) },
@@ -1147,17 +1134,7 @@ fun SectionLoadingIndicator(rowCount: Int = 3) {
 
 @Composable
 fun TweaksSectionTitle(text: String) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.labelLarge,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(
-            start = 12.dp,
-            end = 12.dp,
-            top = 16.dp,
-            bottom = 8.dp
-        )
-    )
+    Spacer(modifier = Modifier.height(12.dp))
 }
 
 @Composable
@@ -1247,8 +1224,7 @@ fun ExpressiveTile(
     val colorScheme = MaterialTheme.colorScheme
     val motionScheme = MaterialTheme.motionScheme
 
-    val cardBgColor = colorScheme.surfaceContainerLow
-    val tileShape = azShape(26.dp)
+    val tileShape = azShape(16.dp)
     val animatedAlpha by animateFloatAsState(
         targetValue = if (enabled) 1f else 0.5f,
         animationSpec = motionScheme.defaultEffectsSpec(),
@@ -1260,18 +1236,25 @@ fun ExpressiveTile(
         label = "ExpressiveTileHighlight"
     )
 
-    val iconBoxBgColor by highlightTransition.animateColor(
+    val cardBgColor by highlightTransition.animateColor(
         transitionSpec = { motionScheme.defaultEffectsSpec() },
-        label = "iconBoxBgColorAnim"
+        label = "tileCardBgColorAnim"
     ) { isHighlighted ->
-        if (isHighlighted) colorScheme.primaryContainer else colorScheme.surfaceVariant.copy(alpha = 0.5f)
+        if (isHighlighted) colorScheme.primaryContainer else colorScheme.surfaceContainerLow
     }
 
     val iconColor by highlightTransition.animateColor(
         transitionSpec = { motionScheme.defaultEffectsSpec() },
         label = "iconColorAnim"
     ) { isHighlighted ->
-        if (isHighlighted) colorScheme.onPrimaryContainer else colorScheme.onSurfaceVariant
+        if (isHighlighted) colorScheme.primary else colorScheme.onSurface
+    }
+
+    val valueColor by highlightTransition.animateColor(
+        transitionSpec = { motionScheme.defaultEffectsSpec() },
+        label = "valueColorAnim"
+    ) { isHighlighted ->
+        if (isHighlighted) colorScheme.onPrimaryContainer.copy(alpha = 0.85f) else colorScheme.onSurfaceVariant
     }
 
     Surface(
@@ -1297,87 +1280,86 @@ fun ExpressiveTile(
         color = cardBgColor,
         shape = tileShape
     ) {
-        if (wide) {
-            Row(
-                modifier = Modifier.padding(14.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                ExpressiveTileIconBox(
-                    modifier = Modifier.size(82.dp),
-                    icon = icon,
-                    iconColor = iconColor,
-                    boxColor = iconBoxBgColor,
-                    showArrow = showArrow
-                )
-                Spacer(modifier = Modifier.width(14.dp))
-                ExpressiveTileContent(
-                    label = label,
-                    value = value,
-                    isLoading = isLoading,
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(horizontal = 4.dp)
-                )
-            }
-        } else {
-            Column(
-                modifier = Modifier.padding(14.dp)
-            ) {
-                ExpressiveTileIconBox(
+        Box(modifier = Modifier.fillMaxWidth()) {
+            // Subtle KowSU-style watermark glyph tucked in the bottom-end corner.
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = iconColor.copy(alpha = 0.14f),
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .offset(x = 14.dp, y = 14.dp)
+                    .size(72.dp)
+            )
+
+            if (wide) {
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(82.dp),
-                    icon = icon,
-                    iconColor = iconColor,
-                    boxColor = iconBoxBgColor,
-                    showArrow = showArrow
-                )
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = iconColor,
+                        modifier = Modifier.size(22.dp)
+                    )
+                    Spacer(modifier = Modifier.width(14.dp))
+                    ExpressiveTileContent(
+                        label = label,
+                        value = value,
+                        valueColor = valueColor,
+                        isLoading = isLoading,
+                        modifier = Modifier.weight(1f)
+                    )
+                    if (showArrow) {
+                        Icon(
+                            imageVector = Icons.Rounded.ChevronRight,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                            tint = colorScheme.onSurfaceVariant.copy(alpha = 0.75f)
+                        )
+                    }
+                }
+            } else {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Icon(
+                            imageVector = icon,
+                            contentDescription = null,
+                            tint = iconColor,
+                            modifier = Modifier.size(22.dp)
+                        )
+                        if (showArrow) {
+                            Icon(
+                                imageVector = Icons.Rounded.ChevronRight,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                                tint = colorScheme.onSurfaceVariant.copy(alpha = 0.75f)
+                            )
+                        }
+                    }
 
-                Spacer(modifier = Modifier.height(14.dp))
+                    Spacer(modifier = Modifier.height(16.dp))
 
-                ExpressiveTileContent(
-                    label = label,
-                    value = value,
-                    isLoading = isLoading,
-                    modifier = Modifier.padding(horizontal = 4.dp)
-                )
-                Spacer(modifier = Modifier.height(4.dp))
+                    ExpressiveTileContent(
+                        label = label,
+                        value = value,
+                        valueColor = valueColor,
+                        isLoading = isLoading
+                    )
+                }
             }
-        }
-    }
-}
-
-@Composable
-private fun ExpressiveTileIconBox(
-    modifier: Modifier,
-    icon: ImageVector,
-    iconColor: Color,
-    boxColor: Color,
-    showArrow: Boolean
-) {
-    Box(
-        modifier = modifier
-            .clip(azShape(18.dp))
-            .background(boxColor),
-        contentAlignment = Alignment.Center
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = iconColor,
-            modifier = Modifier.size(36.dp)
-        )
-
-        if (showArrow) {
-            Icon(
-                imageVector = Icons.Rounded.ChevronRight,
-                contentDescription = null,
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(8.dp)
-                    .size(20.dp),
-                tint = iconColor.copy(alpha = 0.6f)
-            )
         }
     }
 }
@@ -1386,6 +1368,7 @@ private fun ExpressiveTileIconBox(
 private fun ExpressiveTileContent(
     label: String,
     value: String,
+    valueColor: Color,
     isLoading: Boolean,
     modifier: Modifier = Modifier
 ) {
@@ -1394,20 +1377,20 @@ private fun ExpressiveTileContent(
         Text(
             text = label,
             style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold,
+            fontWeight = FontWeight.SemiBold,
             color = colorScheme.onSurface,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
-
+        Spacer(modifier = Modifier.height(2.dp))
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             BlurCrossfadeText(
                 text = value,
-                style = MaterialTheme.typography.bodySmall,
-                color = colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                color = valueColor,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )

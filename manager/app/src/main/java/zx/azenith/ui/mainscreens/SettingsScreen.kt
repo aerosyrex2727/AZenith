@@ -309,7 +309,6 @@ fun SettingsScreen(
                                     onClick = { navController.navigate("color_palette") },
                                     headlineContent = { Text(stringResource(R.string.personalization_title)) },
                                     supportingContent = { Text(stringResource(R.string.personalization_desc)) },
-                                    leadingContent = { LeadingIcon(icon = Icons.Rounded.Palette) },
                                     trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) }
                                 )
                             }
@@ -334,7 +333,6 @@ fun SettingsScreen(
                                     {
                                         JumpRow(activeId = jumpPulse, entryId = "settings.tap_haptic") {
                                             ExpressiveSwitchItem(
-                                                icon = Icons.Rounded.Vibration,
                                                 title = stringResource(R.string.tap_haptic_feedback),
                                                 checked = uiState.tapHaptic,
                                                 onCheckedChange = settingsViewModel::onTapHapticToggle,
@@ -346,7 +344,6 @@ fun SettingsScreen(
                                     {
                                         JumpRow(activeId = jumpPulse, entryId = "settings.show_toast") {
                                             ExpressiveSwitchItem(
-                                                icon = Icons.Rounded.Notifications,
                                                 title = stringResource(R.string.show_toast),
                                                 checked = uiState.stateToast,
                                                 onCheckedChange = settingsViewModel::setShowToast,
@@ -358,7 +355,6 @@ fun SettingsScreen(
                                     {
                                         JumpRow(activeId = jumpPulse, entryId = "settings.profile_notifications") {
                                             ExpressiveSwitchItem(
-                                                icon = Icons.Rounded.NotificationsActive,
                                                 title = stringResource(R.string.show_notifications),
                                                 checked = uiState.profileNotifications,
                                                 onCheckedChange = settingsViewModel::setProfileNotifications,
@@ -370,7 +366,6 @@ fun SettingsScreen(
                                     {
                                         JumpRow(activeId = jumpPulse, entryId = "settings.disable_auto_mode") {
                                             ExpressiveSwitchItem(
-                                                icon = Icons.Rounded.Assistant,
                                                 title = stringResource(R.string.disable_auto_mode),
                                                 summary = stringResource(R.string.disable_auto_mode_desc),
                                                 checked = uiState.autoMode,
@@ -383,7 +378,6 @@ fun SettingsScreen(
                                     {
                                         JumpRow(activeId = jumpPulse, entryId = "settings.profile_timeout") {
                                             ExpressiveSwitchItem(
-                                                icon = Icons.Rounded.Timer,
                                                 title = stringResource(R.string.profile_timeout),
                                                 summary = stringResource(R.string.profile_timeout_desc),
                                                 checked = uiState.profileTimeout,
@@ -417,7 +411,6 @@ fun SettingsScreen(
                                     {
                                         JumpRow(activeId = jumpPulse, entryId = "settings.show_icon") {
                                             ExpressiveSwitchItem(
-                                                icon = Icons.Rounded.AddHome,
                                                 title = stringResource(R.string.show_icon),
                                                 checked = isLauncherVisible,
                                                 onCheckedChange = { isChecked ->
@@ -441,7 +434,6 @@ fun SettingsScreen(
                                     {
                                         JumpRow(activeId = jumpPulse, entryId = "settings.gamespace_mode") {
                                             ExpressiveSwitchItem(
-                                                icon = Icons.Rounded.SportsEsports,
                                                 title = stringResource(R.string.gamespace_enable),
                                                 checked = isGameSpaceLauncherVisible,
                                                 onCheckedChange = { isChecked ->
@@ -472,7 +464,6 @@ fun SettingsScreen(
                                                 },
                                                 headlineContent = { Text(stringResource(R.string.restart_service)) },
                                                 supportingContent = { Text(stringResource(R.string.restart_service_desc)) },
-                                                leadingContent = { LeadingIcon(icon = Icons.Rounded.RestartAlt) },
                                                 trailingContent = {
                                                     AnimatedContent(
                                                         targetState = isRestarting,
@@ -503,7 +494,6 @@ fun SettingsScreen(
                                                 onClick = { showLogBottomSheet = true },
                                                 headlineContent = { Text(stringResource(R.string.save_log)) },
                                                 supportingContent = { Text(stringResource(R.string.save_log_desc)) },
-                                                leadingContent = { LeadingIcon(icon = Icons.Rounded.Save) },
                                                 trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) },
                                                 focusKey = "settings.save_log",
                                                 focusIndex = 4
@@ -513,7 +503,6 @@ fun SettingsScreen(
                                     {
                                         JumpRow(activeId = jumpPulse, entryId = "settings.verbose_log") {
                                             ExpressiveSwitchItem(
-                                                icon = Icons.Rounded.BugReport,
                                                 title = stringResource(R.string.allow_verbose_log),
                                                 checked = uiState.debugMode,
                                                 onCheckedChange = settingsViewModel::setDebugMode,
@@ -528,7 +517,6 @@ fun SettingsScreen(
                                                 onClick = { navController.navigate("experimentalscreen") },
                                                 headlineContent = { Text(stringResource(R.string.section_experimental)) },
                                                 supportingContent = { Text(stringResource(R.string.experimental_menu_desc)) },
-                                                leadingContent = { LeadingIcon(icon = Icons.Rounded.Science) },
                                                 trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) },
                                                 focusKey = "settings.experimental",
                                                 focusIndex = 4
@@ -554,13 +542,6 @@ fun SettingsScreen(
                                                     )
                                                 },
                                                 supportingContent = { Text(stringResource(R.string.uninstall_desc)) },
-                                                leadingContent = {
-                                                    LeadingIcon(
-                                                        icon = Icons.Rounded.DeleteOutline,
-                                                        containerColor = errorColor.copy(alpha = 0.14f),
-                                                        contentColor = errorColor
-                                                    )
-                                                },
                                                 trailingContent = {
                                                     Icon(
                                                         imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
@@ -592,7 +573,6 @@ fun SettingsScreen(
                                     supportingContent = {
                                         Text(stringResource(R.string.version_format, BuildConfig.VERSION_NAME))
                                     },
-                                    leadingContent = { LeadingIcon(icon = Icons.Rounded.ContactPage) },
                                     trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) },
                                     focusKey = "settings.about",
                                     focusIndex = 6
@@ -700,17 +680,7 @@ fun SettingsScreen(
 
 @Composable
 fun SettingsSectionTitle(text: String) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.labelLarge,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(
-            start = 12.dp,
-            end = 12.dp,
-            top = 16.dp,
-            bottom = 8.dp
-        )
-    )
+    Spacer(modifier = Modifier.height(12.dp))
 }
 
 @Composable

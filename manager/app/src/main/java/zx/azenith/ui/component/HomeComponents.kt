@@ -1052,7 +1052,32 @@ fun InfoTile(
         color = cardBgColor,
         shape = cardShape
     ) {
-        Box(modifier = Modifier.fillMaxWidth()) {
+        val activeGlyph = if (useBento) {
+            when (bentoProfileValue) {
+                "1" -> Icons.Rounded.OfflineBolt
+                "3" -> Icons.Rounded.EnergySavingsLeaf
+                else -> Icons.Rounded.Water
+            }
+        } else {
+            iconOverride ?: icon
+        }
+
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(if (expandIconBox) Modifier.fillMaxHeight() else Modifier)
+        ) {
+            // Subtle KowSU-style watermark glyph tucked in the bottom-end corner.
+            Icon(
+                imageVector = activeGlyph,
+                contentDescription = null,
+                tint = iconColor.copy(alpha = 0.14f),
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .offset(x = 14.dp, y = 14.dp)
+                    .size(72.dp)
+            )
+
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1065,16 +1090,6 @@ fun InfoTile(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    val activeGlyph = if (useBento) {
-                        when (bentoProfileValue) {
-                            "1" -> Icons.Rounded.OfflineBolt
-                            "3" -> Icons.Rounded.EnergySavingsLeaf
-                            else -> Icons.Rounded.Water
-                        }
-                    } else {
-                        iconOverride ?: icon
-                    }
-
                     AnimatedContent(
                         targetState = if (isLoading) null else activeGlyph,
                         transitionSpec = {
@@ -1084,7 +1099,7 @@ fun InfoTile(
                     ) { glyph ->
                         if (glyph == null) {
                             LoadingIndicator(
-                                modifier = Modifier.size(22.dp),
+                                modifier = Modifier.size(20.dp),
                                 color = iconColor
                             )
                         } else {
@@ -1092,7 +1107,7 @@ fun InfoTile(
                                 imageVector = glyph,
                                 contentDescription = null,
                                 tint = iconColor,
-                                modifier = Modifier.size(24.dp)
+                                modifier = Modifier.size(22.dp)
                             )
                         }
                     }
@@ -1119,13 +1134,13 @@ fun InfoTile(
                                 imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                                 contentDescription = null,
                                 modifier = Modifier.size(18.dp),
-                                tint = colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                                tint = colorScheme.onSurfaceVariant.copy(alpha = 0.75f)
                             )
                         }
                     }
                 }
 
-                Spacer(modifier = Modifier.height(14.dp))
+                Spacer(modifier = Modifier.height(16.dp))
 
                 Column {
                     Text(
@@ -1139,7 +1154,7 @@ fun InfoTile(
                     Spacer(modifier = Modifier.height(2.dp))
                     BlurCrossfadeText(
                         text = value,
-                        style = MaterialTheme.typography.bodySmall,
+                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
                         color = valueColor,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis

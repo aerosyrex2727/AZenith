@@ -300,7 +300,7 @@ fun ExpressiveListItem(
             headlineContent()
             if (supportingContent != null) {
                 CompositionLocalProvider(
-                    LocalContentColor provides MaterialTheme.colorScheme.outline
+                    LocalContentColor provides MaterialTheme.colorScheme.onSurfaceVariant
                 ) {
                     ProvideTextStyle(value = MaterialTheme.typography.bodySmall) {
                         supportingContent()
@@ -372,7 +372,7 @@ fun ExpressiveListItemHighlight(
             headlineContent()
             if (supportingContent != null) {
                 CompositionLocalProvider(
-                    LocalContentColor provides MaterialTheme.colorScheme.outline
+                    LocalContentColor provides MaterialTheme.colorScheme.onSurfaceVariant
                 ) {
                     ProvideTextStyle(value = MaterialTheme.typography.bodySmall) {
                         supportingContent()
@@ -445,7 +445,7 @@ fun ExpressiveInfoCard(
                 verticalArrangement = Arrangement.Center
             ) {
                 CompositionLocalProvider(
-                    LocalContentColor provides MaterialTheme.colorScheme.outline
+                    LocalContentColor provides MaterialTheme.colorScheme.onSurfaceVariant
                 ) {
                     ProvideTextStyle(value = MaterialTheme.typography.bodyMedium) {
                         supportingContent()
@@ -513,7 +513,7 @@ fun ExpressiveSwitchItem(
                 LeadingIcon(
                     icon = it,
                     contentDescription = title,
-                    contentColor = if (enabled) MaterialTheme.colorScheme.primary
+                    contentColor = if (enabled) MaterialTheme.colorScheme.onSurface
                     else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
                 )
             }
@@ -930,7 +930,7 @@ fun ExpressiveSliderItem(
             Text(
                 text = subtitle,
                 style = MaterialTheme.typography.bodySmall,
-                color = colorScheme.outline,
+                color = colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 2.dp)
             )
         }
