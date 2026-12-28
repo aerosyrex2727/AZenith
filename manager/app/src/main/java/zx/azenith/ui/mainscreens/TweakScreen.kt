@@ -84,6 +84,10 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
+import top.yukonga.miuix.kmp.basic.ScrollBehavior as MiuixBarScrollBehavior
+import top.yukonga.miuix.kmp.basic.TopAppBar as MiuixTopAppBar
+import top.yukonga.miuix.kmp.basic.rememberTopAppBarState as rememberMiuixTopAppBarState
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
@@ -149,7 +153,7 @@ fun TweakScreen(
     navController: NavController,
     viewModel: TweakViewModel = viewModel()
 ) {
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
+    val scrollBehavior = MiuixScrollBehavior(rememberMiuixTopAppBarState())
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val listState = rememberLazyListState()
@@ -1409,70 +1413,48 @@ private fun ExpressiveTileContent(
 
 @Composable
 fun TweakScreenTopAppBar(
-    scrollBehavior: TopAppBarScrollBehavior,
+    scrollBehavior: MiuixBarScrollBehavior,
     onSearchClick: () -> Unit,
     onMoreClick: () -> Unit,
     modifier: Modifier = Modifier,
     onMoreModifier: Modifier = Modifier
 ) {
-
+    val colorScheme = MaterialTheme.colorScheme
     Box(
-    modifier = modifier
-        .fillMaxWidth()
-        .gamepadNotFocusable()
-        .appBarFade(MaterialTheme.colorScheme.surface, scrollBehavior.state.overlappedFraction)
-        .statusBarsPadding()
+        modifier = modifier
+            .fillMaxWidth()
+            .gamepadNotFocusable()
+            .appBarFade(colorScheme.surface, scrollBehavior.state.overlappedFraction)
     ) {
-        LargeFlexibleTopAppBar(
-            navigationIcon = {
-                Box(
-                    modifier = Modifier
-                        .padding(start = 16.dp, end = 12.dp, top = 8.dp, bottom = 8.dp)
-                        .size(38.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.surfaceVariant)
-                ) {
-                    Image(
-                        painter = painterResource(R.drawable.avatar),
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize()
-                    )
-                }
-            },
-            title = {
-                Text(
-                    text = stringResource(R.string.nav_tweaks),
-                    fontWeight = FontWeight.Bold
-                )
-            },
-            colors = TopAppBarDefaults.topAppBarColors(
-                containerColor = Color.Transparent,
-                scrolledContainerColor = Color.Transparent
-            ),
+        MiuixTopAppBar(
+            title = stringResource(R.string.nav_tweaks),
+            color = Color.Transparent,
+            scrollBehavior = scrollBehavior,
+            defaultWindowInsetsPadding = true,
             actions = {
                 GamepadActionBadge(topAction = false) {
                     IconButton(
                         onClick = onSearchClick,
                         modifier = Modifier.focusProperties { canFocus = false }
                     ) {
-                        Icon(Icons.Default.Search, contentDescription = stringResource(R.string.cd_search))
+                        Icon(Icons.Default.Search, contentDescription = stringResource(R.string.cd_search), tint = colorScheme.onSurface)
                     }
                 }
                 GamepadActionBadge(topAction = true) {
                     IconButton(
                         onClick = onMoreClick,
-                        modifier = onMoreModifier.focusProperties { canFocus = false }
+                        modifier = onMoreModifier
+                            .padding(end = 8.dp)
+                            .focusProperties { canFocus = false }
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.Cloud,
-                            contentDescription = stringResource(R.string.cd_menu)
+                            contentDescription = stringResource(R.string.cd_menu),
+                            tint = colorScheme.onSurface
                         )
                     }
                 }
-            },
-            scrollBehavior = scrollBehavior,
-            windowInsets = WindowInsets(0, 0, 0, 0)
+            }
         )
     }
 }

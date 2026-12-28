@@ -108,6 +108,8 @@ import androidx.compose.ui.viewinterop.AndroidView
 import kotlinx.coroutines.delay
 import coil.ImageLoader
 import coil.compose.AsyncImage
+import top.yukonga.miuix.kmp.basic.ScrollBehavior as MiuixBarScrollBehavior
+import top.yukonga.miuix.kmp.basic.TopAppBar as MiuixTopAppBar
 import coil.decode.GifDecoder
 import coil.decode.ImageDecoderDecoder
 import coil.request.ImageRequest
@@ -581,49 +583,35 @@ fun MediaBannerRenderer(
 
 
 @Composable
-fun HomeTopAppBar(scrollBehavior: TopAppBarScrollBehavior, onRebootClick: () -> Unit) {
+fun HomeTopAppBar(scrollBehavior: MiuixBarScrollBehavior, onRebootClick: () -> Unit) {
     val colorScheme = MaterialTheme.colorScheme
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .gamepadNotFocusable()
             .appBarFade(colorScheme.surface, scrollBehavior.state.overlappedFraction)
-            .statusBarsPadding()
     ) {
-        LargeFlexibleTopAppBar(
-            navigationIcon = {
-                Box(
-                    modifier = Modifier
-                        .padding(start = 16.dp, end = 12.dp, top = 8.dp, bottom = 8.dp)
-                        .size(38.dp)
-                        .clip(CircleShape)
-                        .background(colorScheme.surfaceVariant)
-                ) {
-                    Image(
-                        painter = painterResource(R.drawable.avatar),
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize()
-                    )
-                }
-            },
-            title = { Text(text = stringResource(R.string.app_name), fontWeight = FontWeight.Bold) },
-            colors = TopAppBarDefaults.topAppBarColors(
-                containerColor = Color.Transparent,
-                scrolledContainerColor = Color.Transparent,
-            ),
+        MiuixTopAppBar(
+            title = stringResource(R.string.app_name),
+            color = Color.Transparent,
+            scrollBehavior = scrollBehavior,
+            defaultWindowInsetsPadding = true,
             actions = {
                 GamepadActionBadge(topAction = true) {
                     IconButton(
                         onClick = onRebootClick,
-                        modifier = Modifier.focusProperties { canFocus = false }
+                        modifier = Modifier
+                            .padding(end = 8.dp)
+                            .focusProperties { canFocus = false }
                     ) {
-                        Icon(imageVector = Icons.Filled.PowerSettingsNew, contentDescription = stringResource(R.string.reboot))
+                        Icon(
+                            imageVector = Icons.Filled.PowerSettingsNew,
+                            contentDescription = stringResource(R.string.reboot),
+                            tint = colorScheme.onSurface
+                        )
                     }
                 }
-            },
-            scrollBehavior = scrollBehavior,
-            windowInsets = WindowInsets(0, 0, 0, 0)
+            }
         )
     }
 }

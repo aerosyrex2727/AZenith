@@ -42,6 +42,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
@@ -72,6 +73,8 @@ import top.yukonga.miuix.kmp.basic.Checkbox as MiuixCheckbox
 import top.yukonga.miuix.kmp.basic.RadioButton as MiuixRadioButton
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -254,9 +257,10 @@ private fun AZenithSheet(
     }
     val dismissSheet: () -> Unit = { hideSheet {} }
 
-    val shape = azShapeCorners(topStart = 28.dp, topEnd = 28.dp)
+    val floatingShape = azShape(28.dp)
     val sheetSurface = rememberSheetSurface(style)
     val scheme = MaterialTheme.colorScheme
+    val miuix = MiuixTheme.colorScheme
 
     ModalBottomSheet(
         // ModalBottomSheet already animates itself to Hidden before invoking this
@@ -264,115 +268,67 @@ private fun AZenithSheet(
         // races the dialog teardown and can leave the app window non-interactive.
         onDismissRequest = currentOnDismiss,
         sheetState = sheetState,
-        // Paint the sheet base on ModalBottomSheet's own Surface instead of
-        // Color.Transparent so Material 3's expressive spring overshoot on open
-        // fills the bottom extension seamlessly instead of revealing a gap.
-        // When blur is enabled, HazeInput.Backdrop draws over the content
-        // Column on top of this base.
-        containerColor = sheetSurface.base,
-        scrimColor = if (scheme.surfaceContainerLowest == Color.Black) Color.Black.copy(alpha = 0.5f) else scheme.scrim.copy(alpha = 0.32f),
-        shape = shape,
+        // Transparent outer shell so the floating rounded Miuix sheet card sits
+        // inset from the screen edges and above the gesture bar like HyperOS/KowSU.
+        containerColor = Color.Transparent,
+        scrimColor = miuix.windowDimming,
+        shape = RoundedCornerShape(0.dp),
         dragHandle = null,
-        // The sheet is its own dialog window, so its system-bar appearance is
-        // not inherited from the activity. The surface painted here is dark
-        // (rememberSheetBase), so force light status/nav icons; otherwise M3
-        // derives them from the content color and renders dark-on-dark.
         properties = ModalBottomSheetProperties(
             isAppearanceLightStatusBars = false,
             isAppearanceLightNavigationBars = false,
         ),
-        // Status bar only: safeDrawing would also inset the navigation bars, and
-        // this sheet's surface is applied to the content Column, so M3's own
-        // inset padding lands outside the surface and the sheet is cut off
-        // nav-bar-height short when dragged to the top. The rows and the
-        // free-form callers pad for the navigation bars themselves.
         contentWindowInsets = { WindowInsets.statusBars }
     ) {
         Column(
             modifier = modifier
                 .fillMaxWidth()
-                .clip(shape)
+                .navigationBarsPadding()
+                .padding(horizontal = 12.dp, vertical = 12.dp)
+                .clip(floatingShape)
+                .background(sheetSurface.base)
                 .sheetSurface(isBlurEnabled, hazeState, sheetSurface)
                 .gamepadKeyWatch()
                 .tapHaptic()
-                .navigationBarsPadding()
         ) {
-            // Drawn rather than Material's own dragHandle: the stock handle is a
-            // pill sized for the stock sheet shape and does not sit right against
-            // this sheet's wider corner radius.
-            Box(
+            Text(
+                text = title,
+                style = MiuixTheme.textStyles.title4,
+                fontWeight = FontWeight.SemiBold,
+                color = scheme.onSurface,
+                textAlign = TextAlign.Center,
                 modifier = Modifier
-                    .align(Alignment.CenterHorizontally)
-                    .padding(top = 12.dp, bottom = 4.dp)
-                    .width(32.dp)
-                    .height(4.dp)
-                    .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f), CircleShape)
+                    .fillMaxWidth()
+                    .padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = if (subtitle != null) 4.dp else 14.dp),
             )
-
-            // With blur on, an opted-in title rides in its own rounded pill
-            // surface; the gate keeps it plain text on the opaque sheet.
-            if (titleBlurBoxed && isBlurEnabled) {
-                SolidSectionBox(
-                    shape = azShape(24.dp),
-                    modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 8.dp),
-                    contentPadding = PaddingValues(14.dp),
-                ) {
-                    Text(
-                        text = title,
-                        style = MaterialTheme.typography.headlineSmall,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                    if (subtitle != null) {
-                        Text(
-                            text = subtitle,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(top = 2.dp),
-                        )
-                    }
-                }
-            } else {
+            if (subtitle != null) {
                 Text(
-                    text = title,
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 4.dp),
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = scheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 24.dp, end = 24.dp, bottom = 14.dp),
                 )
-                if (subtitle != null) {
-                    Text(
-                        text = subtitle,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 4.dp),
-                    )
-                }
             }
 
             if (content != null) {
                 content(dismissSheet)
             } else {
-                // A long governor or scheduler list is taller than the sheet, so
-                // the rows live in a lazy column rather than a Column that
-                // measures every child up front.
                 LazyColumn(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(max = 520.dp),
+                        .heightIn(max = 460.dp),
                     contentPadding = PaddingValues(
                         start = 16.dp,
                         end = 16.dp,
-                        top = 8.dp,
-                        bottom = 16.dp,
+                        top = 0.dp,
+                        bottom = 12.dp,
                     ),
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                    verticalArrangement = Arrangement.spacedBy(0.dp),
                 ) {
                     itemsIndexed(items) { index, sheetItem ->
-                        // One container for the whole group rather than a pill per
-                        // row: the grouping is what makes the sheet read as a radio
-                        // group, and per-row pills break it into unrelated items.
-                        // Only the outer rows paint the fill, squaring their inner
-                        // corners, so the rows read as one rounded surface -- and
-                        // they stay lazy, which a single eager item would not.
                         SheetRow(
                             item = sheetItem,
                             style = style,
@@ -382,8 +338,6 @@ private fun AZenithSheet(
                             last = index == items.lastIndex,
                             onClick = {
                                 if (style != SheetRowStyle.MultiSelect) {
-                                    // Start hide animation immediately for instant close feel,
-                                    // then run the action in parallel (don't wait for animation).
                                     hideSheet {}
                                     onItemClick(index)
                                 } else {
@@ -392,6 +346,25 @@ private fun AZenithSheet(
                             },
                         )
                     }
+                }
+
+                // Full-width HyperOS Cancel button matching KowSU floating sheets.
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 16.dp, end = 16.dp, bottom = 16.dp)
+                        .height(50.dp)
+                        .clip(azShape(16.dp))
+                        .background(miuix.secondaryVariant)
+                        .clickable { dismissSheet() },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = stringResource(android.R.string.cancel),
+                        style = MiuixTheme.textStyles.button,
+                        color = miuix.onSecondaryVariant,
+                        fontWeight = FontWeight.Medium
+                    )
                 }
             }
         }
@@ -580,6 +553,13 @@ private fun SheetRow(
                     imageVector = Icons.Filled.Check,
                     contentDescription = null,
                     tint = scheme.primary,
+                    modifier = Modifier.size(20.dp),
+                )
+            } else {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                    contentDescription = null,
+                    tint = scheme.onSurfaceVariant,
                     modifier = Modifier.size(20.dp),
                 )
             }

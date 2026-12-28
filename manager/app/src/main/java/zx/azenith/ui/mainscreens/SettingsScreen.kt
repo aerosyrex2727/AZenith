@@ -58,6 +58,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
+import top.yukonga.miuix.kmp.basic.ScrollBehavior as MiuixBarScrollBehavior
+import top.yukonga.miuix.kmp.basic.TopAppBar as MiuixTopAppBar
+import top.yukonga.miuix.kmp.basic.rememberTopAppBarState as rememberMiuixTopAppBarState
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -120,7 +124,7 @@ fun SettingsScreen(
     navController: NavController,
     settingsViewModel: SettingsViewModel = viewModel()
 ) {
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
+    val scrollBehavior = MiuixScrollBehavior(rememberMiuixTopAppBarState())
     val context = LocalContext.current
     val listState = rememberLazyListState()
 
@@ -685,7 +689,7 @@ fun SettingsSectionTitle(text: String) {
 
 @Composable
 fun SettingsScreenTopAppBar(
-    scrollBehavior: TopAppBarScrollBehavior,
+    scrollBehavior: MiuixBarScrollBehavior,
     onSearchClick: () -> Unit,
     onChangelogClick: () -> Unit
 ) {
@@ -696,58 +700,36 @@ fun SettingsScreenTopAppBar(
             .fillMaxWidth()
             .gamepadNotFocusable()
             .appBarFade(colorScheme.surface, scrollBehavior.state.overlappedFraction)
-            .statusBarsPadding()
     ) {
-        LargeFlexibleTopAppBar(
-            navigationIcon = {
-                Box(
-                    modifier = Modifier
-                        .padding(start = 16.dp, end = 12.dp, top = 8.dp, bottom = 8.dp)
-                        .size(38.dp)
-                        .clip(CircleShape)
-                        .background(colorScheme.surfaceVariant)
-                ) {
-                    Image(
-                        painter = painterResource(R.drawable.avatar),
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize()
-                    )
-                }
-            },
-            title = {
-                Text(
-                    text = stringResource(R.string.settings),
-                    fontWeight = FontWeight.Bold
-                )
-            },
+        MiuixTopAppBar(
+            title = stringResource(R.string.settings),
+            color = Color.Transparent,
+            scrollBehavior = scrollBehavior,
+            defaultWindowInsetsPadding = true,
             actions = {
                 GamepadActionBadge(topAction = false) {
                     IconButton(
                         onClick = onSearchClick,
                         modifier = Modifier.focusProperties { canFocus = false }
                     ) {
-                        Icon(Icons.Default.Search, contentDescription = stringResource(R.string.cd_search))
+                        Icon(Icons.Default.Search, contentDescription = stringResource(R.string.cd_search), tint = colorScheme.onSurface)
                     }
                 }
                 GamepadActionBadge(topAction = true) {
                     IconButton(
                         onClick = onChangelogClick,
-                        modifier = Modifier.focusProperties { canFocus = false }
+                        modifier = Modifier
+                            .padding(end = 8.dp)
+                            .focusProperties { canFocus = false }
                     ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.TextSnippet,
-                            contentDescription = stringResource(R.string.cd_changelog)
+                            contentDescription = stringResource(R.string.cd_changelog),
+                            tint = colorScheme.onSurface
                         )
                     }
                 }
-            },
-            colors = TopAppBarDefaults.topAppBarColors(
-                containerColor = Color.Transparent,
-                scrolledContainerColor = Color.Transparent
-            ),
-            scrollBehavior = scrollBehavior,
-            windowInsets = WindowInsets(0, 0, 0, 0)
+            }
         )
     }
 }

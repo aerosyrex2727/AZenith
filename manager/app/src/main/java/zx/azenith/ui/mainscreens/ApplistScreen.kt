@@ -56,6 +56,10 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
+import top.yukonga.miuix.kmp.basic.ScrollBehavior as MiuixBarScrollBehavior
+import top.yukonga.miuix.kmp.basic.TopAppBar as MiuixTopAppBar
+import top.yukonga.miuix.kmp.basic.TopAppBarState as MiuixTopAppBarState
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
@@ -91,14 +95,14 @@ fun ApplistScreen(navController: NavController) {
     val listState = rememberLazyListState()
     val lifecycleOwner = LocalLifecycleOwner.current
     
-    val topAppBarState = rememberSaveable(saver = TopAppBarState.Saver) {
-        TopAppBarState(
+    val topAppBarState = rememberSaveable(saver = MiuixTopAppBarState.Saver) {
+        MiuixTopAppBarState(
             initialHeightOffsetLimit = -Float.MAX_VALUE,
             initialHeightOffset = 0f,
             initialContentOffset = 0f
         )
     }
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(topAppBarState)
+    val scrollBehavior = MiuixScrollBehavior(topAppBarState)
     
     val pullToRefreshState = rememberPullToRefreshState()
 
@@ -361,7 +365,7 @@ fun ApplistScreen(navController: NavController) {
 
 @Composable
 fun ApplistTopAppBar(
-    scrollBehavior: TopAppBarScrollBehavior,
+    scrollBehavior: MiuixBarScrollBehavior,
     isSearchMode: Boolean,
     onSearchModeChange: (Boolean) -> Unit,
     searchQuery: TextFieldValue,
@@ -379,7 +383,6 @@ fun ApplistTopAppBar(
             .fillMaxWidth()
             .then(if (!isSearchMode) Modifier.gamepadNotFocusable() else Modifier)
             .appBarFade(colorScheme.surface, scrollBehavior.state.overlappedFraction)
-            .statusBarsPadding()
     ) {
         AnimatedContent(
             targetState = isSearchMode,
@@ -394,6 +397,7 @@ fun ApplistTopAppBar(
                 }
 
                 TopAppBar(
+                    modifier = Modifier.statusBarsPadding(),
                     title = {
                         TextField(
                             value = searchQuery,
@@ -440,35 +444,11 @@ fun ApplistTopAppBar(
                     windowInsets = WindowInsets(0, 0, 0, 0)
                 )
             } else {
-                LargeFlexibleTopAppBar(
+                MiuixTopAppBar(
+                    title = stringResource(R.string.applist_title),
+                    color = Color.Transparent,
                     scrollBehavior = scrollBehavior,
-                    windowInsets = WindowInsets(0, 0, 0, 0),
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = Color.Transparent,
-                        scrolledContainerColor = Color.Transparent
-                    ),
-                    title = {
-                        Text(
-                            text = stringResource(R.string.applist_title),
-                            fontWeight = FontWeight.Bold
-                        )
-                    },
-                    navigationIcon = {
-                        Box(
-                            modifier = Modifier
-                                .padding(start = 16.dp, end = 12.dp, top = 8.dp, bottom = 8.dp)
-                                .size(38.dp)
-                                .clip(CircleShape)
-                                .background(colorScheme.surfaceVariant)
-                        ) {
-                            Image(
-                                painter = painterResource(R.drawable.avatar),
-                                contentDescription = null,
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier.fillMaxSize()
-                            )
-                        }
-                    },
+                    defaultWindowInsetsPadding = true,
                     actions = {
                         // Square/X = search, Triangle/Y = the filter (top action).
                         GamepadActionBadge(topAction = false) {
@@ -476,13 +456,15 @@ fun ApplistTopAppBar(
                                 onClick = { onSearchModeChange(true) },
                                 modifier = Modifier.focusProperties { canFocus = false }
                             ) {
-                                Icon(Icons.Default.Search, stringResource(R.string.cd_search))
+                                Icon(Icons.Default.Search, stringResource(R.string.cd_search), tint = colorScheme.onSurface)
                             }
                         }
                         GamepadActionBadge(topAction = true) {
                             IconButton(
                                 onClick = onOpenFilters,
-                                modifier = Modifier.focusProperties { canFocus = false }
+                                modifier = Modifier
+                                    .padding(end = 8.dp)
+                                    .focusProperties { canFocus = false }
                             ) {
                                 BadgedBox(
                                     badge = {
