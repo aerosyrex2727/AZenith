@@ -8,6 +8,7 @@ on:
   push:
     branches:
       - main
+      - exp/miuix-liquid-glass
     paths:
       - ".github/workflows/build.yml"
       - ".github/scripts/**"
@@ -20,7 +21,7 @@ on:
       - "version_type"
 
 concurrency:
-  group: build
+  group: build-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
