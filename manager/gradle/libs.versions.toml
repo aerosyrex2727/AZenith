@@ -66,7 +66,7 @@ androidx-compose-material3 = { group = "androidx.compose.material3", name = "mat
 androidx-compose-ui = { group = "androidx.compose.ui", name = "ui" }
 androidx-compose-ui-test-manifest = { group = "androidx.compose.ui", name = "ui-test-manifest" }
 androidx-material-icons-extended = { group = "androidx.compose.material", name = "material-icons-extended" }
-material-kolor = { group = "com.materialkolor", name = "material-kolor", version = "5.0.1" }
+material-kolor = { group = "com.materialkolor", name = "material-kolor-material3", version = "6.1.0" }
 
 # Image & Media
 io-coil-kt-coil-compose = { group = "io.coil-kt", name = "coil-compose", version.ref = "coil" }
