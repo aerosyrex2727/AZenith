@@ -86,6 +86,12 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.pullToRefresh
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.material3.rememberTopAppBarState
+import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
+import top.yukonga.miuix.kmp.basic.ScrollBehavior as MiuixBarScrollBehavior
+import top.yukonga.miuix.kmp.basic.TopAppBar as MiuixTopAppBar
+import top.yukonga.miuix.kmp.basic.rememberTopAppBarState as rememberMiuixTopAppBarState
+import zx.azenith.ui.component.MiuixArrowBack
+import zx.azenith.ui.component.MiuixArrowRight
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -158,7 +164,7 @@ fun FpsTelemetryScreen(
     val lifecycleOwner = LocalLifecycleOwner.current
     val focusManager = LocalFocusManager.current
     val focusRequester = remember { FocusRequester() }
-    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior(rememberTopAppBarState())
+    val scrollBehavior = MiuixScrollBehavior(rememberMiuixTopAppBarState())
     val listState = rememberLazyListState()
     val pullToRefreshState = rememberPullToRefreshState()
 
@@ -441,7 +447,7 @@ fun FpsTelemetryScreen(
 
 @Composable
 private fun FpsTelemetryTopAppBar(
-    scrollBehavior: TopAppBarScrollBehavior,
+    scrollBehavior: MiuixBarScrollBehavior,
     isSearchMode: Boolean,
     onSearchModeChange: (Boolean) -> Unit,
     searchQuery: TextFieldValue,
@@ -457,7 +463,6 @@ private fun FpsTelemetryTopAppBar(
             .fillMaxWidth()
             .then(if (!isSearchMode) Modifier.gamepadNotFocusable() else Modifier)
             .appBarFade(colorScheme.surface, scrollBehavior.state.overlappedFraction)
-            .statusBarsPadding()
     ) {
         AnimatedContent(
             targetState = isSearchMode,
@@ -471,6 +476,7 @@ private fun FpsTelemetryTopAppBar(
                     focusRequester.requestFocus()
                 }
                 TopAppBar(
+                    modifier = Modifier.statusBarsPadding(),
                     title = {
                         TextField(
                             value = searchQuery,
@@ -495,7 +501,7 @@ private fun FpsTelemetryTopAppBar(
                             onClick = { onSearchModeChange(false) },
                             modifier = Modifier.focusProperties { canFocus = false }
                         ) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.cd_back))
+                            MiuixArrowBack()
                         }
                     },
                     actions = {
@@ -515,21 +521,19 @@ private fun FpsTelemetryTopAppBar(
                     windowInsets = WindowInsets(0, 0, 0, 0)
                 )
             } else {
-                TopAppBar(
-                    title = {
-                        Text(
-                            text = stringResource(R.string.fps_telemetry_title),
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    },
+                MiuixTopAppBar(
+                    title = stringResource(R.string.fps_telemetry_title),
+                    color = Color.Transparent,
+                    scrollBehavior = scrollBehavior,
+                    defaultWindowInsetsPadding = true,
                     navigationIcon = {
                         IconButton(
                             onClick = onBack,
-                            modifier = Modifier.focusProperties { canFocus = false }
+                            modifier = Modifier
+                                .padding(start = 8.dp)
+                                .focusProperties { canFocus = false }
                         ) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.cd_back))
+                            MiuixArrowBack()
                         }
                     },
                     actions = {
@@ -538,27 +542,24 @@ private fun FpsTelemetryTopAppBar(
                                 onClick = { onSearchModeChange(true) },
                                 modifier = Modifier.focusProperties { canFocus = false }
                             ) {
-                                Icon(Icons.Default.Search, contentDescription = stringResource(R.string.cd_search))
+                                Icon(Icons.Default.Search, contentDescription = stringResource(R.string.cd_search), tint = colorScheme.onSurface)
                             }
                         }
                         GamepadActionBadge(topAction = true) {
                             IconButton(
                                 onClick = onOpenSort,
-                                modifier = Modifier.focusProperties { canFocus = false }
+                                modifier = Modifier
+                                    .padding(end = 8.dp)
+                                    .focusProperties { canFocus = false }
                             ) {
                                 Icon(
                                     Icons.AutoMirrored.Rounded.Sort,
-                                    contentDescription = stringResource(R.string.fps_telemetry_sort)
+                                    contentDescription = stringResource(R.string.fps_telemetry_sort),
+                                    tint = colorScheme.onSurface
                                 )
                             }
                         }
-                    },
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = Color.Transparent,
-                        scrolledContainerColor = Color.Transparent
-                    ),
-                    scrollBehavior = scrollBehavior,
-                    windowInsets = WindowInsets(0, 0, 0, 0)
+                    }
                 )
             }
         }
@@ -671,7 +672,7 @@ private fun TelemetrySessionRow(
             }
         },
         trailingContent = {
-            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
+            MiuixArrowRight()
         },
         focusKey = "telemetry.${session.fileBase}"
     )

@@ -61,6 +61,11 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.TopAppBarScrollBehavior
+import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
+import top.yukonga.miuix.kmp.basic.ScrollBehavior as MiuixBarScrollBehavior
+import top.yukonga.miuix.kmp.basic.TopAppBar as MiuixTopAppBar
+import top.yukonga.miuix.kmp.basic.rememberTopAppBarState as rememberMiuixTopAppBarState
+import zx.azenith.ui.component.MiuixArrowBack
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -235,7 +240,10 @@ fun ColorPaletteScreen(navController: NavController) {
         },
         scrollState = lazyListState,
     )
-    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior(canScroll = { lazyListState.canScrollBackward })
+    val scrollBehavior = MiuixScrollBehavior(
+        state = rememberMiuixTopAppBarState(),
+        canScroll = { lazyListState.canScrollBackward }
+    )
     var isPreviewExpanded by rememberSaveable { mutableStateOf(true) }
 
     val nestedScrollConnection = remember(isLandscape) {
@@ -1247,7 +1255,7 @@ private fun SheetHandle(
 @Composable
 fun PaletteTopAppBar(
     onBack: () -> Unit,
-    scrollBehavior: TopAppBarScrollBehavior
+    scrollBehavior: MiuixBarScrollBehavior
 ) {
     val colorScheme = MaterialTheme.colorScheme
 
@@ -1256,29 +1264,22 @@ fun PaletteTopAppBar(
             .fillMaxWidth()
             .gamepadNotFocusable()
             .appBarFade(colorScheme.surface, scrollBehavior.state.overlappedFraction)
-            .statusBarsPadding()
     ) {
-        TopAppBar(
-            title = { 
-                Text(
-                    text = stringResource(R.string.personalization_title),
-                    fontWeight = FontWeight.Bold
-                ) 
-            },
+        MiuixTopAppBar(
+            title = stringResource(R.string.personalization_title),
+            color = Color.Transparent,
+            scrollBehavior = scrollBehavior,
+            defaultWindowInsetsPadding = true,
             navigationIcon = {
                 IconButton(
                     onClick = onBack,
-                    modifier = Modifier.focusProperties { canFocus = false }
+                    modifier = Modifier
+                        .padding(start = 8.dp)
+                        .focusProperties { canFocus = false }
                 ) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.cd_back))
+                    MiuixArrowBack()
                 }
-            },       
-            colors = TopAppBarDefaults.topAppBarColors(
-                containerColor = Color.Transparent,
-                scrolledContainerColor = Color.Transparent
-            ),
-            windowInsets = WindowInsets(0, 0, 0, 0),
-            scrollBehavior = scrollBehavior
+            }
         )
     }
 }

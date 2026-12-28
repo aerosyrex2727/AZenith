@@ -89,6 +89,11 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.material3.rememberTopAppBarState
+import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
+import top.yukonga.miuix.kmp.basic.ScrollBehavior as MiuixBarScrollBehavior
+import top.yukonga.miuix.kmp.basic.TopAppBar as MiuixTopAppBar
+import top.yukonga.miuix.kmp.basic.rememberTopAppBarState as rememberMiuixTopAppBarState
+import zx.azenith.ui.component.MiuixArrowBack
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -206,7 +211,7 @@ fun FpsTelemetryDetailScreen(
 ) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
-    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior(rememberTopAppBarState())
+    val scrollBehavior = MiuixScrollBehavior(rememberMiuixTopAppBarState())
     val listState = rememberLazyListState()
 
     var summary by remember(fileBase) { mutableStateOf<TelemetrySessionSummary?>(null) }
@@ -1607,7 +1612,7 @@ private fun FpsTelemetryDetailTopAppBar(
     showDelete: Boolean,
     onBack: () -> Unit,
     onDelete: () -> Unit,
-    scrollBehavior: TopAppBarScrollBehavior
+    scrollBehavior: MiuixBarScrollBehavior
 ) {
     val colorScheme = MaterialTheme.colorScheme
 
@@ -1616,47 +1621,38 @@ private fun FpsTelemetryDetailTopAppBar(
             .fillMaxWidth()
             .gamepadNotFocusable()
             .appBarFade(colorScheme.surface, scrollBehavior.state.overlappedFraction)
-            .statusBarsPadding()
     ) {
-        TopAppBar(
-            title = {
-                Text(
-                    text = title,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            },
+        MiuixTopAppBar(
+            title = title,
+            color = Color.Transparent,
+            scrollBehavior = scrollBehavior,
+            defaultWindowInsetsPadding = true,
             navigationIcon = {
                 IconButton(
                     onClick = onBack,
-                    modifier = Modifier.focusProperties { canFocus = false }
+                    modifier = Modifier
+                        .padding(start = 8.dp)
+                        .focusProperties { canFocus = false }
                 ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = stringResource(R.string.cd_back)
-                    )
+                    MiuixArrowBack()
                 }
             },
             actions = {
                 if (showDelete) {
                     IconButton(
                         onClick = onDelete,
-                        modifier = Modifier.focusProperties { canFocus = false }
+                        modifier = Modifier
+                            .padding(end = 8.dp)
+                            .focusProperties { canFocus = false }
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.DeleteOutline,
-                            contentDescription = stringResource(R.string.fps_telemetry_delete_title)
+                            contentDescription = stringResource(R.string.fps_telemetry_delete_title),
+                            tint = colorScheme.onSurface
                         )
                     }
                 }
-            },
-            colors = TopAppBarDefaults.topAppBarColors(
-                containerColor = Color.Transparent,
-                scrolledContainerColor = Color.Transparent
-            ),
-            scrollBehavior = scrollBehavior,
-            windowInsets = WindowInsets(0, 0, 0, 0)
+            }
         )
     }
 }

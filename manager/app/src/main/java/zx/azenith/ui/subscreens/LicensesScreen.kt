@@ -56,6 +56,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberTopAppBarState
+import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
+import top.yukonga.miuix.kmp.basic.rememberTopAppBarState as rememberMiuixTopAppBarState
+import zx.azenith.ui.component.MiuixArrowRight
 import androidx.compose.material3.surfaceColorAtElevation
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -74,7 +77,7 @@ import zx.azenith.ui.navigation.safePopBackStack
 @Composable
 fun LicensesScreen(navController: NavController) {
     val context = LocalContext.current
-    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior(rememberTopAppBarState())
+    val scrollBehavior = MiuixScrollBehavior(rememberMiuixTopAppBarState())
     val scrollState = rememberScrollState()
 
     RegisterGamepadActions(
@@ -201,7 +204,7 @@ fun LicensesScreen(navController: NavController) {
                         headlineContent = { Text(stringResource(R.string.str_libraries_used)) },
                         supportingContent = { Text(stringResource(R.string.str_libraries_hint)) },
                         leadingContent = { LeadingIcon(icon = Icons.AutoMirrored.Rounded.LibraryBooks) },
-                        trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) }
+                        trailingContent = { MiuixArrowRight() }
                     )
                 }
             )
