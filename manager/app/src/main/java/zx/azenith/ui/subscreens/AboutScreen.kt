@@ -59,6 +59,10 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.material3.rememberTopAppBarState
+import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
+import top.yukonga.miuix.kmp.basic.ScrollBehavior as MiuixBarScrollBehavior
+import top.yukonga.miuix.kmp.basic.TopAppBar as MiuixTopAppBar
+import top.yukonga.miuix.kmp.basic.rememberTopAppBarState as rememberMiuixTopAppBarState
 import androidx.compose.runtime.*
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -107,7 +111,7 @@ private val ABOUT_ROW_ITEMS: Map<String, Int> = mapOf(
 fun AboutScreen(navController: NavController) {
     val context = LocalContext.current
     val listState = rememberLazyListState()
-    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior(rememberTopAppBarState())
+    val scrollBehavior = MiuixScrollBehavior(rememberMiuixTopAppBarState())
     RegisterGamepadActions(
         enabled = true,
         onBack = {
@@ -250,7 +254,7 @@ fun AboutScreen(navController: NavController) {
                                     headlineContent = { Text(stringResource(R.string.str_licenses)) },
                                     supportingContent = { Text(stringResource(R.string.str_apache_license_2)) },
                                     leadingContent = { LeadingIcon(icon = Icons.Rounded.Gavel) },
-                                    trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) }
+                                    trailingContent = { MiuixArrowRight() }
                                 )
                             }
                         },
@@ -261,7 +265,7 @@ fun AboutScreen(navController: NavController) {
                                     headlineContent = { Text(stringResource(R.string.str_libraries_used)) },
                                     supportingContent = { Text(stringResource(R.string.str_libraries_hint)) },
                                     leadingContent = { LeadingIcon(icon = Icons.AutoMirrored.Rounded.LibraryBooks) },
-                                    trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) }
+                                    trailingContent = { MiuixArrowRight() }
                                 )
                             }
                         },
@@ -272,7 +276,7 @@ fun AboutScreen(navController: NavController) {
                                     headlineContent = { Text(stringResource(R.string.str_source_code)) },
                                     supportingContent = { Text(stringResource(R.string.str_view_the_source_code_on_github)) },
                                     leadingContent = { LeadingIcon(icon = Icons.Rounded.Code) },
-                                    trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) }
+                                    trailingContent = { MiuixArrowRight() }
                                 )
                             }
                         }
@@ -479,17 +483,40 @@ private fun OpenSourceRow(
 
 @Composable
 fun AboutSectionTitle(text: String) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.labelLarge,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(
-            start = 12.dp,
-            end = 12.dp,
-            top = 16.dp,
-            bottom = 8.dp
+    Spacer(modifier = Modifier.height(12.dp))
+}
+
+@Composable
+fun AboutTopAppBar(
+    title: String,
+    onBack: () -> Unit,
+    scrollBehavior: MiuixBarScrollBehavior
+) {
+    val colorScheme = MaterialTheme.colorScheme
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .gamepadNotFocusable()
+            .appBarFade(colorScheme.surface, scrollBehavior.state.overlappedFraction)
+    ) {
+        MiuixTopAppBar(
+            title = title,
+            color = Color.Transparent,
+            scrollBehavior = scrollBehavior,
+            defaultWindowInsetsPadding = true,
+            navigationIcon = {
+                IconButton(
+                    onClick = onBack,
+                    modifier = Modifier
+                        .padding(start = 8.dp)
+                        .focusProperties { canFocus = false }
+                ) {
+                    MiuixArrowBack()
+                }
+            }
         )
-    )
+    }
 }
 
 @Composable
@@ -508,7 +535,7 @@ fun AboutTopAppBar(
             .statusBarsPadding()
     ) {
         TopAppBar(
-            title = { 
+            title = {
                 Text(
                     text = title,
                     fontWeight = FontWeight.Bold
@@ -519,9 +546,9 @@ fun AboutTopAppBar(
                     onClick = onBack,
                     modifier = Modifier.focusProperties { canFocus = false }
                 ) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.cd_back))
+                    MiuixArrowBack()
                 }
-            },       
+            },
             colors = TopAppBarDefaults.topAppBarColors(
                 containerColor = Color.Transparent,
                 scrolledContainerColor = Color.Transparent

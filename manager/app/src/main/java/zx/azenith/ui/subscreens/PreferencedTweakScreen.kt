@@ -51,6 +51,10 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.material3.rememberTopAppBarState
+import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
+import top.yukonga.miuix.kmp.basic.ScrollBehavior as MiuixBarScrollBehavior
+import top.yukonga.miuix.kmp.basic.TopAppBar as MiuixTopAppBar
+import top.yukonga.miuix.kmp.basic.rememberTopAppBarState as rememberMiuixTopAppBarState
 import androidx.compose.runtime.*
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -103,7 +107,7 @@ private val PREFS_ROW_ITEMS: Map<String, Int> = mapOf(
 
 @Composable
 fun PreferenceTweakScreen(navController: NavController) {
-    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior(rememberTopAppBarState())
+    val scrollBehavior = MiuixScrollBehavior(rememberMiuixTopAppBarState())
     val context = LocalContext.current
     val listState = rememberLazyListState()
     RegisterGamepadActions(
@@ -354,23 +358,13 @@ fun PreferenceTweakScreen(navController: NavController) {
 
 @Composable
 fun PrefSectionTitle(text: String) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.labelLarge,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(
-            start = 12.dp,
-            end = 12.dp,
-            top = 16.dp,
-            bottom = 8.dp
-        )
-    )
+    Spacer(modifier = Modifier.height(12.dp))
 }
 
 @Composable
 fun PreferenceTweakTopAppBar(
     onBack: () -> Unit,
-    scrollBehavior: TopAppBarScrollBehavior
+    scrollBehavior: MiuixBarScrollBehavior
 ) {
     val colorScheme = MaterialTheme.colorScheme
 
@@ -379,29 +373,22 @@ fun PreferenceTweakTopAppBar(
             .fillMaxWidth()
             .gamepadNotFocusable()
             .appBarFade(colorScheme.surface, scrollBehavior.state.overlappedFraction)
-            .statusBarsPadding()
     ) {
-        TopAppBar(
-            title = { 
-                Text(
-                    text = stringResource(R.string.prefs),
-                    fontWeight = FontWeight.Bold
-                ) 
-            },
+        MiuixTopAppBar(
+            title = stringResource(R.string.prefs),
+            color = Color.Transparent,
+            scrollBehavior = scrollBehavior,
+            defaultWindowInsetsPadding = true,
             navigationIcon = {
                 IconButton(
                     onClick = onBack,
-                    modifier = Modifier.focusProperties { canFocus = false }
+                    modifier = Modifier
+                        .padding(start = 8.dp)
+                        .focusProperties { canFocus = false }
                 ) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.cd_back))
+                    MiuixArrowBack()
                 }
-            },       
-            colors = TopAppBarDefaults.topAppBarColors(
-                containerColor = Color.Transparent,
-                scrolledContainerColor = Color.Transparent
-            ),
-            scrollBehavior = scrollBehavior,
-            windowInsets = WindowInsets(0, 0, 0, 0)
+            }
         )
     }
 }

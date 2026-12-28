@@ -55,6 +55,10 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.material3.rememberTopAppBarState
+import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
+import top.yukonga.miuix.kmp.basic.ScrollBehavior as MiuixBarScrollBehavior
+import top.yukonga.miuix.kmp.basic.TopAppBar as MiuixTopAppBar
+import top.yukonga.miuix.kmp.basic.rememberTopAppBarState as rememberMiuixTopAppBarState
 import androidx.compose.runtime.*
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -148,7 +152,7 @@ fun BypassChargeScreen(navController: NavController) {
         owns = { id -> isLandscape && id in BYPASS_RIGHT_ITEMS },
         indexOf = { id -> BYPASS_RIGHT_ITEMS[id] }
     )
-    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior(rememberTopAppBarState())
+    val scrollBehavior = MiuixScrollBehavior(rememberMiuixTopAppBarState())
     val context = LocalContext.current
     val colorScheme = MaterialTheme.colorScheme
     val coroutineScope = rememberCoroutineScope()
@@ -371,7 +375,7 @@ private fun LazyListScope.bypassOptionItems(
                         headlineContent = { Text(stringResource(R.string.CompatibilityCheck)) },
                         supportingContent = { Text(stringResource(R.string.CompatibilityCheck_desc)) },
                         leadingContent = { LeadingIcon(icon = Icons.Filled.CheckCircle) },
-                        trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) }
+                        trailingContent = { MiuixArrowRight() }
                     )
                 }
             }
@@ -395,7 +399,7 @@ private fun LazyListScope.bypassOptionItems(
 @Composable
 fun BypassChgTopAppBar(
     onBack: () -> Unit,
-    scrollBehavior: TopAppBarScrollBehavior
+    scrollBehavior: MiuixBarScrollBehavior
 ) {
     val colorScheme = MaterialTheme.colorScheme
 
@@ -404,29 +408,22 @@ fun BypassChgTopAppBar(
             .fillMaxWidth()
             .gamepadNotFocusable()
             .appBarFade(colorScheme.surface, scrollBehavior.state.overlappedFraction)
-            .statusBarsPadding()
     ) {
-        TopAppBar(
-            title = { 
-                Text(
-                    text = stringResource(R.string.bcharging),
-                    fontWeight = FontWeight.Bold
-                ) 
-            },
+        MiuixTopAppBar(
+            title = stringResource(R.string.bcharging),
+            color = Color.Transparent,
+            scrollBehavior = scrollBehavior,
+            defaultWindowInsetsPadding = true,
             navigationIcon = {
                 IconButton(
                     onClick = onBack,
-                    modifier = Modifier.focusProperties { canFocus = false }
+                    modifier = Modifier
+                        .padding(start = 8.dp)
+                        .focusProperties { canFocus = false }
                 ) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.cd_back))
+                    MiuixArrowBack()
                 }
-            },       
-            colors = TopAppBarDefaults.topAppBarColors(
-                containerColor = Color.Transparent,
-                scrolledContainerColor = Color.Transparent
-            ),
-            scrollBehavior = scrollBehavior,
-            windowInsets = WindowInsets(0, 0, 0, 0)
+            }
         )
     }
 }

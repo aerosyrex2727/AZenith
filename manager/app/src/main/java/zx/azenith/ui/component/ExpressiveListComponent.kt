@@ -624,11 +624,7 @@ fun ExpressiveDropdownItem(
             }
         },
         trailingContent = {
-            Icon(
-                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            MiuixArrowRight()
         },
         enabled = enabled
     )

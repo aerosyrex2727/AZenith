@@ -55,6 +55,10 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.pullToRefresh
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.material3.rememberTopAppBarState
+import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
+import top.yukonga.miuix.kmp.basic.ScrollBehavior as MiuixBarScrollBehavior
+import top.yukonga.miuix.kmp.basic.TopAppBar as MiuixTopAppBar
+import top.yukonga.miuix.kmp.basic.rememberTopAppBarState as rememberMiuixTopAppBarState
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.alpha
@@ -139,7 +143,7 @@ fun AppSettingsScreen(
         isFullModeEnabled = fullMode
         bypassSupported = bypassOk
     }
-    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior(rememberTopAppBarState())
+    val scrollBehavior = MiuixScrollBehavior(rememberMiuixTopAppBarState())
     val coroutineScope = rememberCoroutineScope()
 
     var localMasterOn by remember(config != null) { mutableStateOf(config != null) }
@@ -686,17 +690,7 @@ fun SectionHeader(
     title: String,
     horizontalPadding: androidx.compose.ui.unit.Dp = 28.dp
 ) {
-    Text(
-        text = title,
-        style = MaterialTheme.typography.labelLarge,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(
-            start = horizontalPadding,
-            end = horizontalPadding,
-            top = 16.dp,
-            bottom = 8.dp
-        )
-    )
+    Spacer(modifier = Modifier.height(12.dp))
 }
 
 @Composable
@@ -922,7 +916,7 @@ fun AppSettingsTopAppBar(
     onLaunchApp: () -> Unit,
     onOpenAppInfo: () -> Unit,
     onBack: () -> Unit,
-    scrollBehavior: TopAppBarScrollBehavior
+    scrollBehavior: MiuixBarScrollBehavior
 ) {
     val colorScheme = MaterialTheme.colorScheme
 
@@ -931,52 +925,47 @@ fun AppSettingsTopAppBar(
             .fillMaxWidth()
             .gamepadNotFocusable()
             .appBarFade(colorScheme.surface, scrollBehavior.state.overlappedFraction)
-            .statusBarsPadding()
     ) {
-        TopAppBar(
-            title = { 
-                Text(
-                    text = stringResource(R.string.app_settings_title),
-                    fontWeight = FontWeight.Bold
-                ) 
-            },
+        MiuixTopAppBar(
+            title = stringResource(R.string.app_settings_title),
+            color = Color.Transparent,
+            scrollBehavior = scrollBehavior,
+            defaultWindowInsetsPadding = true,
             navigationIcon = {
                 IconButton(
                     onClick = onBack,
-                    modifier = Modifier.focusProperties { canFocus = false }
+                    modifier = Modifier
+                        .padding(start = 8.dp)
+                        .focusProperties { canFocus = false }
                 ) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.cd_back))
+                    MiuixArrowBack()
                 }
             },
             actions = {
-
                 IconButton(
                     onClick = onLaunchApp,
                     modifier = Modifier.focusProperties { canFocus = false }
                 ) {
                     Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.Launch, 
-                        contentDescription = stringResource(R.string.str_launch_app)
+                        imageVector = Icons.AutoMirrored.Rounded.Launch,
+                        contentDescription = stringResource(R.string.str_launch_app),
+                        tint = colorScheme.onSurface
                     )
                 }
 
                 IconButton(
                     onClick = onOpenAppInfo,
-                    modifier = Modifier.focusProperties { canFocus = false }
+                    modifier = Modifier
+                        .padding(end = 8.dp)
+                        .focusProperties { canFocus = false }
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.Info, 
-                        contentDescription = stringResource(R.string.str_app_info)
+                        imageVector = Icons.Rounded.Info,
+                        contentDescription = stringResource(R.string.str_app_info),
+                        tint = colorScheme.onSurface
                     )
                 }
-            },
-            
-            colors = TopAppBarDefaults.topAppBarColors(
-                containerColor = Color.Transparent,
-                scrolledContainerColor = Color.Transparent
-            ),
-            scrollBehavior = scrollBehavior,
-            windowInsets = WindowInsets(0, 0, 0, 0)
+            }
         )
     }
 }
