@@ -943,11 +943,10 @@ fun InfoTile(
 
     val toneTransition = updateTransition(targetState = tone, label = "tileTone")
     val cardBgColor by toneTransition.animateColor(label = "tileCardBg") { target ->
-        when {
-            target == InfoTileTone.Good -> granted.container
-            target == InfoTileTone.Bad -> colorScheme.errorContainer
-            highlight -> colorScheme.primaryContainer
-            else -> colorScheme.surfaceContainerLow
+        when (target) {
+            InfoTileTone.Good -> granted.container
+            InfoTileTone.Bad -> colorScheme.errorContainer
+            InfoTileTone.Neutral -> colorScheme.surfaceContainerLow
         }
     }
 
@@ -964,7 +963,7 @@ fun InfoTile(
         when {
             target == InfoTileTone.Good -> granted.label
             target == InfoTileTone.Bad -> colorScheme.error
-            highlight -> colorScheme.onPrimaryContainer.copy(alpha = 0.85f)
+            highlight -> colorScheme.primary
             else -> colorScheme.onSurfaceVariant
         }
     }
@@ -1118,12 +1117,7 @@ fun InfoTile(
                                 tint = iconColor.copy(alpha = 0.7f)
                             )
                         } else if (showArrow) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp),
-                                tint = colorScheme.onSurfaceVariant.copy(alpha = 0.75f)
-                            )
+                            MiuixArrowRight()
                         }
                     }
                 }
@@ -1426,12 +1420,7 @@ private fun HomeLinkRow(
             )
         }
         Spacer(modifier = Modifier.width(12.dp))
-        Icon(
-            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-            contentDescription = stringResource(R.string.cd_open_link),
-            modifier = Modifier.size(20.dp),
-            tint = colorScheme.onSurfaceVariant
-        )
+        MiuixArrowRight()
     }
 }
 

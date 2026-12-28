@@ -790,29 +790,9 @@ private fun LaunchAZenithSpaceCard(
     val context = LocalContext.current
     val colorScheme = MaterialTheme.colorScheme
     val sharedScope = LocalSharedTransitionScope.current
-    val shape = currentPersonalization().widgetCorner(26.dp)
-
-    val targetBgColor = when (tone) {
-        BannerTone.Good -> colorScheme.primaryContainer
-        BannerTone.Bad -> colorScheme.errorContainer
-        BannerTone.Neutral -> colorScheme.surfaceContainerLow
-    }
-    val targetContentColor = when (tone) {
-        BannerTone.Good -> colorScheme.onPrimaryContainer
-        BannerTone.Bad -> colorScheme.onErrorContainer
-        BannerTone.Neutral -> colorScheme.onSurfaceVariant
-    }
-
-    val cardBgColor by animateColorAsState(
-        targetValue = targetBgColor,
-        animationSpec = tween(200),
-        label = "LaunchSpaceCardBg"
-    )
-    val contentColor by animateColorAsState(
-        targetValue = targetContentColor,
-        animationSpec = tween(200),
-        label = "LaunchSpaceCardContent"
-    )
+    val shape = currentPersonalization().widgetCorner(16.dp)
+    val cardBgColor = colorScheme.surfaceContainerLow
+    val contentColor = colorScheme.onSurface
 
     AnimatedVisibility(
         visible = !isEntering,
@@ -855,51 +835,29 @@ private fun LaunchAZenithSpaceCard(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 18.dp),
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Surface(
-                    shape = azShape(12.dp),
-                    color = contentColor.copy(alpha = 0.14f),
-                    modifier = Modifier.size(36.dp)
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_launcher_gamespace_monochrome),
-                            contentDescription = null,
-                            modifier = Modifier.requiredSize(44.dp),
-                            tint = contentColor
-                        )
-                    }
-                }
+                Icon(
+                    painter = painterResource(R.drawable.ic_launcher_gamespace_monochrome),
+                    contentDescription = null,
+                    modifier = Modifier.size(28.dp),
+                    tint = contentColor
+                )
 
-                Spacer(modifier = Modifier.width(16.dp))
+                Spacer(modifier = Modifier.width(14.dp))
 
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = stringResource(R.string.zx_gamespace_name),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = contentColor
-                    )
-
-                    Spacer(modifier = Modifier.height(4.dp))
-
-                    Text(
-                        text = stringResource(R.string.launch_azenith_space_desc),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = contentColor.copy(alpha = 0.8f)
-                    )
-                }
+                Text(
+                    text = stringResource(R.string.zx_gamespace_name),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = contentColor,
+                    modifier = Modifier.weight(1f)
+                )
 
                 Spacer(modifier = Modifier.width(12.dp))
 
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                    contentDescription = stringResource(R.string.launch_azenith_space),
-                    modifier = Modifier.size(22.dp),
-                    tint = contentColor.copy(alpha = 0.8f)
-                )
+                MiuixArrowRight()
             }
         }
     }

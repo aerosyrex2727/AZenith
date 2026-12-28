@@ -593,7 +593,7 @@ fun TweakScreen(
                                                         stringResource(R.string.str_fpsgo_unavailable)
                                                 )
                                             },
-                                            trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) },
+                                            trailingContent = { MiuixArrowRight() },
                                             focusKey = "tweaks.fpsgo",
                                             focusIndex = 5
                                         )
@@ -697,7 +697,7 @@ fun TweakScreen(
                                             onClick = { navController.navigate("governorsettings") },
                                             headlineContent = { Text(stringResource(R.string.gov_settings)) },
                                             supportingContent = { Text(stringResource(R.string.gov_settingsdesc)) },
-                                            trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) },
+                                            trailingContent = { MiuixArrowRight() },
                                             focusKey = "tweaks.governors",
                                             focusIndex = 7
                                         )
@@ -850,7 +850,7 @@ fun TweakScreen(
                                             onClick = { navController.navigate("bypasschg") },
                                             headlineContent = { Text(stringResource(R.string.bcharging)) },
                                             supportingContent = { Text(stringResource(R.string.bcharging_desc)) },
-                                            trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) },
+                                            trailingContent = { MiuixArrowRight() },
                                             focusKey = "tweaks.bypass_charge",
                                             focusIndex = 10
                                         )
@@ -891,7 +891,7 @@ fun TweakScreen(
                                                 }
                                             },
                                             trailingContent = {
-                                                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null)
+                                                MiuixArrowRight()
                                             },
                                             focusKey = "tweaks.thermalcore",
                                             focusIndex = 10
@@ -916,7 +916,7 @@ fun TweakScreen(
                                     onClick = { navController.navigate("colorscheme") },
                                     headlineContent = { Text(stringResource(R.string.color_scheme)) },
                                     supportingContent = { Text(stringResource(R.string.schemecolordesc)) },
-                                    trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) },
+                                    trailingContent = { MiuixArrowRight() },
                                     focusKey = "tweaks.colors",
                                     focusIndex = 12
                                 )
@@ -928,7 +928,7 @@ fun TweakScreen(
                                     onClick = { navController.navigate("preferenced") },
                                     headlineContent = { Text(stringResource(R.string.prefs)) },
                                     supportingContent = { Text(stringResource(R.string.prefsdesc)) },
-                                    trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) },
+                                    trailingContent = { MiuixArrowRight() },
                                     focusKey = "tweaks.prefs",
                                     focusIndex = 12
                                 )
@@ -1240,12 +1240,7 @@ fun ExpressiveTile(
         label = "ExpressiveTileHighlight"
     )
 
-    val cardBgColor by highlightTransition.animateColor(
-        transitionSpec = { motionScheme.defaultEffectsSpec() },
-        label = "tileCardBgColorAnim"
-    ) { isHighlighted ->
-        if (isHighlighted) colorScheme.primaryContainer else colorScheme.surfaceContainerLow
-    }
+    val cardBgColor = colorScheme.surfaceContainerLow
 
     val iconColor by highlightTransition.animateColor(
         transitionSpec = { motionScheme.defaultEffectsSpec() },
@@ -1258,7 +1253,7 @@ fun ExpressiveTile(
         transitionSpec = { motionScheme.defaultEffectsSpec() },
         label = "valueColorAnim"
     ) { isHighlighted ->
-        if (isHighlighted) colorScheme.onPrimaryContainer.copy(alpha = 0.85f) else colorScheme.onSurfaceVariant
+        if (isHighlighted) colorScheme.primary else colorScheme.onSurfaceVariant
     }
 
     Surface(
@@ -1285,17 +1280,6 @@ fun ExpressiveTile(
         shape = tileShape
     ) {
         Box(modifier = Modifier.fillMaxWidth()) {
-            // Subtle KowSU-style watermark glyph tucked in the bottom-end corner.
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = iconColor.copy(alpha = 0.14f),
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .offset(x = 14.dp, y = 14.dp)
-                    .size(72.dp)
-            )
-
             if (wide) {
                 Row(
                     modifier = Modifier
@@ -1318,12 +1302,7 @@ fun ExpressiveTile(
                         modifier = Modifier.weight(1f)
                     )
                     if (showArrow) {
-                        Icon(
-                            imageVector = Icons.Rounded.ChevronRight,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp),
-                            tint = colorScheme.onSurfaceVariant.copy(alpha = 0.75f)
-                        )
+                        MiuixArrowRight()
                     }
                 }
             } else {
@@ -1345,12 +1324,7 @@ fun ExpressiveTile(
                             modifier = Modifier.size(22.dp)
                         )
                         if (showArrow) {
-                            Icon(
-                                imageVector = Icons.Rounded.ChevronRight,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp),
-                                tint = colorScheme.onSurfaceVariant.copy(alpha = 0.75f)
-                            )
+                            MiuixArrowRight()
                         }
                     }
 

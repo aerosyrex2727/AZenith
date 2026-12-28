@@ -556,12 +556,7 @@ private fun SheetRow(
                     modifier = Modifier.size(20.dp),
                 )
             } else {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                    contentDescription = null,
-                    tint = scheme.onSurfaceVariant,
-                    modifier = Modifier.size(20.dp),
-                )
+                MiuixArrowRight()
             }
         }
     }

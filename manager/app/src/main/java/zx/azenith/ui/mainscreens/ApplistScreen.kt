@@ -26,6 +26,7 @@ import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -285,62 +286,79 @@ fun ApplistScreen(navController: NavController) {
                 key = { it.packageName },
                 contentPadding = listContentPadding,
                 itemContentIndexed = { index, app ->
-                    ExpressiveListItem(
-                        onClick = { navController.navigate("app_settings/${app.packageName}") },
-                        headlineContent = {
+                    val onOpenApp = { navController.navigate("app_settings/${app.packageName}") }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .gamepadFocusOutline(
+                                register = true,
+                                focusKey = app.packageName,
+                                focusIndex = index,
+                                onActivate = onOpenApp
+                            )
+                            .clickable(onClick = onOpenApp)
+                            .padding(horizontal = 14.dp, vertical = 11.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        AppIconImage(
+                            app = app,
+                            size = 44.dp
+                        )
+                        Spacer(modifier = Modifier.width(14.dp))
+                        Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = app.label,
                                 style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
-                        },
-                        supportingContent = {
-                            Column {
-                                Text(
-                                    text = app.packageName,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
+                            Spacer(modifier = Modifier.height(1.dp))
+                            Text(
+                                text = app.packageName,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            if (app.isEnabledInConfig) {
+                                KowsuStatusBadge(
+                                    text = stringResource(R.string.label_enabled).uppercase(),
+                                    bgColor = MaterialTheme.colorScheme.primaryContainer,
+                                    textColor = MaterialTheme.colorScheme.primary
                                 )
-
-                                Row(modifier = Modifier.padding(top = 4.dp)) {
-                                    if (app.isEnabledInConfig) {
-                                        LabelText(
-                                            text = stringResource(R.string.label_enabled),
-                                            color = Color(0xFF4CAF50)
-                                        )
-                                    } else {
-                                        LabelText(stringResource(R.string.label_disabled), MaterialTheme.colorScheme.error)
-                                    }
-                                    if (app.isRecommended) {
-                                        LabelText(stringResource(R.string.label_recommended), MaterialTheme.colorScheme.primary)
-                                    }
-                                    if (app.isSystem) {
-                                        LabelText(stringResource(R.string.label_system), MaterialTheme.colorScheme.secondary)
-                                    }
-                                }
+                            } else {
+                                KowsuStatusBadge(
+                                    text = stringResource(R.string.label_disabled).uppercase(),
+                                    bgColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f),
+                                    textColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
                             }
-                        },
-                        leadingContent = {
-                            AppIconImage(
-                                app = app,
-                                size = 48.dp
-                            )
-                        },
-                        trailingContent = {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        },
-                        focusKey = app.packageName,
-                        focusIndex = index
-                    )
+                            if (app.isRecommended) {
+                                KowsuStatusBadge(
+                                    text = "REC",
+                                    bgColor = Color(0xFF4CAF50).copy(alpha = 0.18f),
+                                    textColor = Color(0xFF66BB6A)
+                                )
+                            }
+                            if (app.isSystem) {
+                                KowsuStatusBadge(
+                                    text = "SYS",
+                                    bgColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f),
+                                    textColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(2.dp))
+                            MiuixArrowRight()
+                        }
+                    }
                 }
             )
                 }
@@ -513,6 +531,30 @@ fun ApplistTopAppBar(
     }
 }
 
+
+@Composable
+private fun KowsuStatusBadge(
+    text: String,
+    bgColor: Color,
+    textColor: Color
+) {
+    Surface(
+        color = bgColor,
+        shape = RoundedCornerShape(6.dp)
+    ) {
+        Text(
+            text = text,
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+            color = textColor,
+            style = MaterialTheme.typography.labelSmall.copy(
+                fontSize = 9.5.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 0.3.sp
+            ),
+            maxLines = 1
+        )
+    }
+}
 
 @Composable
 fun LabelText(text: String, color: Color) {

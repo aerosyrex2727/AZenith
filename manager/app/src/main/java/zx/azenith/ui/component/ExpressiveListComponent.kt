@@ -27,7 +27,13 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -818,6 +824,64 @@ fun SmallLeadingIcon(icon: ImageVector) {
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.size(22.dp)
+        )
+    }
+}
+
+/**
+ * Crisp ultra-thin HyperOS/Miuix right chevron matching KowSU's SuperArrow.
+ */
+@Composable
+fun MiuixArrowRight(
+    modifier: Modifier = Modifier,
+    tint: Color = MiuixTheme.colorScheme.onSurfaceVariantActions
+) {
+    Canvas(modifier = modifier.size(width = 10.dp, height = 16.dp)) {
+        val stroke = 1.6.dp.toPx()
+        val insetX = size.width * 0.22f
+        val insetY = size.height * 0.16f
+        val path = Path().apply {
+            moveTo(insetX, insetY)
+            lineTo(size.width - insetX, size.height / 2f)
+            lineTo(insetX, size.height - insetY)
+        }
+        drawPath(
+            path = path,
+            color = tint,
+            style = Stroke(
+                width = stroke,
+                cap = StrokeCap.Round,
+                join = StrokeJoin.Round
+            )
+        )
+    }
+}
+
+/**
+ * Crisp HyperOS/Miuix back chevron matching KowSU subscreen top bars.
+ */
+@Composable
+fun MiuixArrowBack(
+    modifier: Modifier = Modifier,
+    tint: Color = MiuixTheme.colorScheme.onSurface
+) {
+    Canvas(modifier = modifier.size(width = 14.dp, height = 22.dp)) {
+        val stroke = 1.9.dp.toPx()
+        val insetX = size.width * 0.22f
+        val insetY = size.height * 0.16f
+        val path = Path().apply {
+            moveTo(size.width - insetX, insetY)
+            lineTo(insetX, size.height / 2f)
+            lineTo(size.width - insetX, size.height - insetY)
+        }
+        drawPath(
+            path = path,
+            color = tint,
+            style = Stroke(
+                width = stroke,
+                cap = StrokeCap.Round,
+                join = StrokeJoin.Round
+            )
         )
     }
 }

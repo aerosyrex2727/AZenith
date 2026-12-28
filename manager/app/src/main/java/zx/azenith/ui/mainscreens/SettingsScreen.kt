@@ -313,7 +313,7 @@ fun SettingsScreen(
                                     onClick = { navController.navigate("color_palette") },
                                     headlineContent = { Text(stringResource(R.string.personalization_title)) },
                                     supportingContent = { Text(stringResource(R.string.personalization_desc)) },
-                                    trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) }
+                                    trailingContent = { MiuixArrowRight() }
                                 )
                             }
                         )
@@ -483,7 +483,7 @@ fun SettingsScreen(
                                                                 strokeWidth = 2.dp
                                                             )
                                                         } else {
-                                                            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null)
+                                                            MiuixArrowRight()
                                                         }
                                                     }
                                                 },
@@ -498,7 +498,7 @@ fun SettingsScreen(
                                                 onClick = { showLogBottomSheet = true },
                                                 headlineContent = { Text(stringResource(R.string.save_log)) },
                                                 supportingContent = { Text(stringResource(R.string.save_log_desc)) },
-                                                trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) },
+                                                trailingContent = { MiuixArrowRight() },
                                                 focusKey = "settings.save_log",
                                                 focusIndex = 4
                                             )
@@ -521,7 +521,7 @@ fun SettingsScreen(
                                                 onClick = { navController.navigate("experimentalscreen") },
                                                 headlineContent = { Text(stringResource(R.string.section_experimental)) },
                                                 supportingContent = { Text(stringResource(R.string.experimental_menu_desc)) },
-                                                trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) },
+                                                trailingContent = { MiuixArrowRight() },
                                                 focusKey = "settings.experimental",
                                                 focusIndex = 4
                                             )
@@ -547,11 +547,7 @@ fun SettingsScreen(
                                                 },
                                                 supportingContent = { Text(stringResource(R.string.uninstall_desc)) },
                                                 trailingContent = {
-                                                    Icon(
-                                                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                                                        contentDescription = null,
-                                                        tint = errorColor
-                                                    )
+                                                    MiuixArrowRight(tint = errorColor)
                                                 },
                                                 focusKey = "settings.uninstall",
                                                 focusIndex = 4
@@ -577,7 +573,7 @@ fun SettingsScreen(
                                     supportingContent = {
                                         Text(stringResource(R.string.version_format, BuildConfig.VERSION_NAME))
                                     },
-                                    trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) },
+                                    trailingContent = { MiuixArrowRight() },
                                     focusKey = "settings.about",
                                     focusIndex = 6
                                 )
