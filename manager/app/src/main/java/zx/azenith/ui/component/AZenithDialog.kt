@@ -72,6 +72,7 @@ import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.blur.HazeBlurStyle
 import dev.chrisbanes.haze.blur.material3.Material3
 import dev.chrisbanes.haze.blur.hazeBlur
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import zx.azenith.ui.theme.ACCENT_TINT_BLUR
 import zx.azenith.ui.theme.accentTint
 import zx.azenith.ui.theme.azShape
@@ -132,7 +133,7 @@ fun AZenithDialog(
         )
     }
 
-    val containerColor = spec.containerColor ?: MaterialTheme.colorScheme.surfaceContainerHigh
+    val containerColor = spec.containerColor ?: MiuixTheme.colorScheme.surfaceContainer
 
     var wasVisible by remember { mutableStateOf(false) }
     val dialogFocusManager = LocalFocusManager.current
@@ -239,8 +240,7 @@ fun AZenithDialog(
             enter = if (dialogsAnimated) Motion.scrimEnter() else EnterTransition.None,
             exit = if (dialogsAnimated) Motion.scrimExit() else ExitTransition.None
         ) {
-            val amoled = MaterialTheme.colorScheme.surfaceContainerLowest == Color.Black
-            val scrimColor = if (amoled) Color.Black.copy(alpha = 0.5f) else MaterialTheme.colorScheme.scrim.copy(alpha = 0.32f)
+            val scrimColor = MiuixTheme.colorScheme.windowDimming
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -276,7 +276,7 @@ fun AZenithDialog(
                     else -> Motion.cardExitTo(cardOrigin)
                 }
             ) {
-                val cardShape = azShape(spec.cornerRadius)
+                val cardShape = azShape(spec.cornerRadius.coerceAtMost(24.dp))
                 val sharedModifier = if (useSharedBounds) {
                     with(sharedScope) {
                         Modifier.sharedBounds(

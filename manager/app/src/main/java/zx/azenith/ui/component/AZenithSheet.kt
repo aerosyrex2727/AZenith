@@ -67,6 +67,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.state.ToggleableState
+import top.yukonga.miuix.kmp.basic.Checkbox as MiuixCheckbox
+import top.yukonga.miuix.kmp.basic.RadioButton as MiuixRadioButton
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
@@ -422,22 +426,16 @@ private data class SheetSurface(val base: Color, val group: Color)
  */
 @Composable
 private fun rememberSheetBase(): Color {
-    val scheme = MaterialTheme.colorScheme
-    return remember(scheme) {
-        val seed = scheme.primary.takeIf { it != scheme.surface } ?: scheme.surfaceTint
-        scheme.surfaceContainerLow.tonalElevation(seed, TINT_MD3_LEVEL_1)
-    }
+    return MiuixTheme.colorScheme.surfaceContainer
 }
 
 @Composable
 private fun rememberSheetSurface(style: SheetRowStyle): SheetSurface {
-    val base = rememberSheetBase()
-    val scheme = MaterialTheme.colorScheme
-    return remember(scheme, style, base) {
-        val seed = scheme.primary.takeIf { it != scheme.surface } ?: scheme.surfaceTint
+    val miuix = MiuixTheme.colorScheme
+    return remember(miuix, style) {
         SheetSurface(
-            base = base,
-            group = scheme.surfaceContainerLow.tonalElevation(seed, TINT_MD3_LEVEL_1 + TINT_MD3_LEVEL_1),
+            base = miuix.surfaceContainer,
+            group = miuix.surfaceContainerHigh,
         )
     }
 }
@@ -569,14 +567,13 @@ private fun SheetRow(
         // The trailing affordance is drawn only where the style calls for one, so
         // an action list carries no column of dead controls.
         when (style) {
-            SheetRowStyle.SingleSelect -> RowRadioIndicator(selected = selected)
-            SheetRowStyle.MultiSelect -> Checkbox(
-                checked = item.selected,
-                onCheckedChange = null,
-                colors = CheckboxDefaults.colors(
-                    checkedColor = scheme.primary,
-                    uncheckedColor = scheme.onSurfaceVariant,
-                ),
+            SheetRowStyle.SingleSelect -> MiuixRadioButton(
+                selected = selected,
+                onClick = null,
+            )
+            SheetRowStyle.MultiSelect -> MiuixCheckbox(
+                state = ToggleableState(item.selected),
+                onClick = null,
             )
             SheetRowStyle.Action -> if (item.selected) {
                 Icon(

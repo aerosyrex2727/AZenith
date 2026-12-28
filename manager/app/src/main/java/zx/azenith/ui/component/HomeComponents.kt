@@ -972,7 +972,7 @@ fun InfoTile(
     }
 
     val pers = currentPersonalization()
-    val cardShape = pers.widgetCorner(26.dp)
+    val cardShape = pers.widgetCorner(16.dp)
     val useBento = bentoProfileValue != null
     val interactionSource = remember { MutableInteractionSource() }
     val isTouchPressed by interactionSource.collectIsPressedAsState()
@@ -1054,7 +1054,7 @@ fun InfoTile(
                         if (expandIconBox) Modifier.weight(1f).heightIn(min = 82.dp)
                         else Modifier.height(82.dp)
                     )
-                    .clip(pers.widgetCorner(18.dp, 82.dp))
+                    .clip(pers.widgetCorner(12.dp, 82.dp))
                     .background(iconBoxBgColor),
                 contentAlignment = Alignment.Center
             ) {
@@ -1266,7 +1266,7 @@ fun DeviceInfoCard() {
         label = "expandArrowRotation"
     )
 
-    val shape = currentPersonalization().widgetCorner(26.dp)
+    val shape = currentPersonalization().widgetCorner(16.dp)
     Surface(
         shape = shape,
         color = colorScheme.surfaceContainerLow,
@@ -1398,7 +1398,7 @@ fun DeviceInfoGridItem(modifier: Modifier = Modifier, title: String, value: Stri
 
         modifier = modifier.height(86.dp),
         color = colorScheme.surfaceVariant.copy(alpha = 0.5f), 
-        shape = currentPersonalization().widgetCorner(18.dp, 86.dp)
+        shape = currentPersonalization().widgetCorner(12.dp, 86.dp)
     ) {
         Column(
             modifier = Modifier
@@ -1442,7 +1442,7 @@ fun DeviceInfoGridItem(modifier: Modifier = Modifier, title: String, value: Stri
 @Composable
 fun LinkCard(icon: ImageVector, titleRes: Int, descRes: Int, onClick: () -> Unit) {
     val colorScheme = MaterialTheme.colorScheme
-    val shape = currentPersonalization().widgetCorner(26.dp)
+    val shape = currentPersonalization().widgetCorner(16.dp)
     
     Surface(
         shape = shape, 
@@ -1581,7 +1581,7 @@ fun RunningGameCard(
 
 
 
-    val cardShape = currentPersonalization().widgetCorner(26.dp)
+    val cardShape = currentPersonalization().widgetCorner(16.dp)
     Surface(
         modifier = modifier
             .fillMaxWidth()
