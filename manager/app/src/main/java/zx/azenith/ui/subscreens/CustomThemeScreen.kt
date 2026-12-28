@@ -107,7 +107,7 @@ import androidx.core.content.edit
 import androidx.navigation.NavController
 import coil.compose.AsyncImage
 import com.materialkolor.dynamiccolor.ColorSpec
-import com.materialkolor.rememberDynamicColorScheme
+import com.materialkolor.material3.rememberDynamicColorScheme
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import zx.azenith.ui.util.FixedMotionDurationScale

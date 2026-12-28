@@ -82,7 +82,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
 import androidx.navigation.NavController
 import coil.compose.AsyncImage
-import com.materialkolor.rememberDynamicColorScheme
+import com.materialkolor.material3.rememberDynamicColorScheme
 import com.topjohnwu.superuser.Shell
 import java.io.File
 import kotlin.math.roundToInt
