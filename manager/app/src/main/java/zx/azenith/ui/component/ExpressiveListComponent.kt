@@ -62,8 +62,11 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.ui.state.ToggleableState
 import top.yukonga.miuix.kmp.basic.Card as MiuixCard
 import top.yukonga.miuix.kmp.basic.CardDefaults as MiuixCardDefaults
+import top.yukonga.miuix.kmp.basic.Checkbox as MiuixCheckbox
+import top.yukonga.miuix.kmp.basic.RadioButton as MiuixRadioButton
 import top.yukonga.miuix.kmp.basic.SmallTitle as MiuixSmallTitle
 import top.yukonga.miuix.kmp.basic.Switch as MiuixSwitch
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -716,7 +719,7 @@ fun ExpressiveRadioItem(
         ),
         headlineContent = { Text(title) },
         leadingContent = {
-            RadioButton(
+            MiuixRadioButton(
                 selected = selected,
                 onClick = null,
                 enabled = enabled
@@ -753,12 +756,10 @@ fun ExpressiveCheckboxItem(
         ),
         headlineContent = { Text(title) },
         leadingContent = {
-            Checkbox(
-                checked = checked,
-                enabled = enabled,
-                onCheckedChange = onCheckedChange,
-                interactionSource = interactionSource,
-                modifier = Modifier.size(24.dp)
+            MiuixCheckbox(
+                state = ToggleableState(checked),
+                onClick = { onCheckedChange(!checked) },
+                enabled = enabled
             )
         },
         supportingContent = summary?.let { { Text(it) } },
@@ -955,6 +956,8 @@ fun ExpressiveSliderItem(
             )
         }
 
+        Spacer(modifier = Modifier.height(10.dp))
+
         ZenithSlider(
             value = sliderPosition,
             onValueChange = onValueChange,
@@ -962,7 +965,7 @@ fun ExpressiveSliderItem(
             valueRange = valueRange,
             steps = steps,
             enabled = enabled,
-            modifier = Modifier.fillMaxWidth().height(40.dp)
+            modifier = Modifier.fillMaxWidth()
         )
     }
 }
