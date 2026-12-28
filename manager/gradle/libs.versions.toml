@@ -21,6 +21,8 @@ navigation = "2.9.8"
 
 # Security & Glassmorphism
 haze = "2.1.0"
+backdrop = "2.0.2"
+miuix = "0.9.5-rc06"
 tracing = "2.0.5"
 
 # Media
@@ -77,6 +79,10 @@ androidx-profileinstaller = { group = "androidx.profileinstaller", name = "profi
 haze = { module = "dev.chrisbanes.haze:haze-android", version.ref = "haze" }
 haze-blur = { module = "dev.chrisbanes.haze:haze-blur", version.ref = "haze" }
 haze-blur-material3 = { module = "dev.chrisbanes.haze:haze-blur-material3", version.ref = "haze" }
+
+# Liquid Glass & Miuix (Experimental)
+kyant-backdrop = { module = "io.github.kyant0:backdrop", version.ref = "backdrop" }
+miuix-ui = { module = "top.yukonga.miuix.kmp:miuix-ui", version.ref = "miuix" }
 
 # Libsu 
 com-github-topjohnwu-libsu-core = { group = "com.github.topjohnwu.libsu", name = "core", version.ref = "libsu" }
