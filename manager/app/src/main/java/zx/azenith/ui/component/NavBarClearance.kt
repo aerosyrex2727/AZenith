@@ -32,6 +32,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import zx.azenith.ui.theme.currentPersonalization
 
 /**
  * Whether the window is in landscape, where the dock is the navigation chrome.
@@ -95,7 +96,7 @@ fun navBarBottomClearance(navBarInset: Dp): Dp =
     if (LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE) {
         16.dp + navBarInset
     } else {
-        110.dp + navBarInset
+        (68.dp * currentPersonalization().navScale) + 12.dp + navBarInset
     }
 
 /**
