@@ -179,34 +179,26 @@ fun <T> ExpressiveLazyList(
     itemContentIndexed: (@Composable (index: Int, T) -> Unit)? = null,
 ) {
     val m = currentPersonalization().cornerMultiplier
+    val itemShape = RoundedCornerShape(16.dp * m)
     Column(modifier = modifier) {
         if (title.isNotEmpty()) {
-            Text(
+            MiuixSmallTitle(
                 text = title,
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(start = 16.dp, bottom = 8.dp)
+                insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
             )
         }
         LazyColumn(
             state = state,
             modifier = Modifier.fillMaxSize(),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
             contentPadding = contentPadding
         ) {
             itemsIndexed(
                 items = items,
                 key = if (key != null) { _, item -> key(item) } else null
             ) { index, item ->
-                val shape = when {
-                    items.size == 1 -> singleShape(m)
-                    index == 0 -> topShape(m)
-                    index == items.lastIndex -> bottomShape(m)
-                    else -> middleShape(m)
-                }
                 Column(
                     modifier = Modifier
-
                         .animateItem(
                             fadeInSpec = null,
                             fadeOutSpec = null,
@@ -215,13 +207,13 @@ fun <T> ExpressiveLazyList(
                                 stiffness = Spring.StiffnessLow
                             )
                         )
-                        .clip(shape)
+                        .clip(itemShape)
                         .background(MaterialTheme.colorScheme.surfaceContainerLow)
                 ) {
                     CompositionLocalProvider(
                         LocalContentColor provides MaterialTheme.colorScheme.onSurface
                     ) {
-                        ProvideRowShape(shape) {
+                        ProvideRowShape(itemShape) {
                             if (itemContentIndexed != null) {
                                 itemContentIndexed(index, item)
                             } else {
