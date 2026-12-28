@@ -637,7 +637,7 @@ fun BannerCard(
     modifier: Modifier = Modifier,
     clickable: Boolean = true,
     tone: BannerTone = BannerTone.Neutral,
-    shape: androidx.compose.ui.graphics.Shape = currentPersonalization().bannerCorner(),
+    shape: androidx.compose.ui.graphics.Shape = currentPersonalization().widgetCorner(16.dp),
     trailingPill: (@Composable (HazeState) -> Unit)? = null,
     onClick: () -> Unit
 ) {
@@ -652,16 +652,17 @@ fun BannerCard(
     // the default corner grow with it while the cards stayed at 26dp.
     val bannerShape = shape
 
+    val granted = grantedPalette()
     val statusBgColor = when (tone) {
-        BannerTone.Good -> colorScheme.primaryContainer
+        BannerTone.Good -> granted.container
         BannerTone.Bad -> colorScheme.errorContainer
         BannerTone.Neutral -> if (isBannerEnabled) colorScheme.surfaceContainerHighest else colorScheme.surfaceContainerLow
     }
 
     val statusTextColor = when (tone) {
-        BannerTone.Good -> colorScheme.onPrimaryContainer
+        BannerTone.Good -> granted.onContainer
         BannerTone.Bad -> colorScheme.onErrorContainer
-        BannerTone.Neutral -> colorScheme.onSurfaceVariant
+        BannerTone.Neutral -> colorScheme.onSurface
     }
 
     if (isBannerEnabled) {
@@ -789,9 +790,7 @@ fun BannerCard(
         }
     } else {
 
-        // The banner carries its own corner control, so the widget ramp does not
-        // touch it. Using the same dial in both layouts keeps the corner steady
-        // when the banner image is toggled on or off.
+        // KowSU-inspired Miuix status hero card when custom banner image is off.
         Surface(
             modifier = modifier
                 .clip(bannerShape)
@@ -800,15 +799,14 @@ fun BannerCard(
             color = statusBgColor,
             shape = bannerShape
         ) {
-            Row(
-                modifier = Modifier.fillMaxSize().padding(horizontal = 24.dp),
-                verticalAlignment = Alignment.CenterVertically, 
-                horizontalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
+            Box(modifier = Modifier.fillMaxSize()) {
                 AnimatedContent(
                     targetState = tone,
                     transitionSpec = { fadeIn(tween(200)) togetherWith fadeOut(tween(200)) },
-                    label = "BannerIconAnim"
+                    label = "BannerIconAnim",
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .offset(x = 14.dp, y = 14.dp)
                 ) { targetTone ->
                     Icon(
                         imageVector = when (targetTone) {
@@ -817,44 +815,59 @@ fun BannerCard(
                             BannerTone.Neutral -> Icons.Rounded.HourglassEmpty
                         },
                         contentDescription = null,
-                        tint = statusTextColor,
-                        modifier = Modifier.size(42.dp)
+                        tint = when (targetTone) {
+                            BannerTone.Good -> granted.label.copy(alpha = 0.55f)
+                            BannerTone.Bad -> colorScheme.error.copy(alpha = 0.45f)
+                            BannerTone.Neutral -> colorScheme.onSurfaceVariant.copy(alpha = 0.25f)
+                        },
+                        modifier = Modifier.size(96.dp)
                     )
                 }
-                
-                Box(modifier = Modifier.height(42.dp).width(1.5.dp).background(statusTextColor.copy(alpha = 0.3f)))
-                
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.Center,
-                    horizontalAlignment = Alignment.Start
-                ) {
-                    AnimatedContent(
-                        targetState = status,
-                        transitionSpec = { fadeIn(tween(200)) togetherWith fadeOut(tween(200)) },
-                        label = "BannerStatusAnimNoImage"
-                    ) { targetStatus ->
-                        Text(text = targetStatus, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = statusTextColor)
-                    }
 
-                    if (pid.isNotEmpty()) {
-                        Spacer(modifier = Modifier.height(2.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 20.dp, vertical = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.Center,
+                        horizontalAlignment = Alignment.Start
+                    ) {
                         AnimatedContent(
-                            targetState = pid,
+                            targetState = status,
                             transitionSpec = { fadeIn(tween(200)) togetherWith fadeOut(tween(200)) },
-                            label = "BannerPidAnimNoImage"
-                        ) { targetPid ->
+                            label = "BannerStatusAnimNoImage"
+                        ) { targetStatus ->
                             Text(
-                                text = stringResource(R.string.pid_format, targetPid),
-                                style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Medium,
-                                color = statusTextColor.copy(alpha = 0.8f)
+                                text = targetStatus,
+                                style = MaterialTheme.typography.headlineSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = statusTextColor
                             )
                         }
-                    }
-                }
 
-                if (trailingPill != null) {
-                    trailingPill(bannerHazeState)
+                        if (pid.isNotEmpty()) {
+                            Spacer(modifier = Modifier.height(4.dp))
+                            AnimatedContent(
+                                targetState = pid,
+                                transitionSpec = { fadeIn(tween(200)) togetherWith fadeOut(tween(200)) },
+                                label = "BannerPidAnimNoImage"
+                            ) { targetPid ->
+                                Text(
+                                    text = stringResource(R.string.pid_format, targetPid),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.Medium,
+                                    color = statusTextColor.copy(alpha = 0.78f)
+                                )
+                            }
+                        }
+                    }
+
+                    if (trailingPill != null) {
+                        trailingPill(bannerHazeState)
+                    }
                 }
             }
         }
@@ -940,26 +953,22 @@ fun InfoTile(
     val motion = MaterialTheme.motionScheme
     val granted = grantedPalette()
 
-    val cardBgColor = colorScheme.surfaceContainerLow
-
-    // One spring drives every colour, so the container, icon and value label
-    // cross-fade as a single change instead of three staggered tweens.
     val toneTransition = updateTransition(targetState = tone, label = "tileTone")
-    val iconBoxBgColor by toneTransition.animateColor(label = "iconBoxBg") { target ->
+    val cardBgColor by toneTransition.animateColor(label = "tileCardBg") { target ->
         when {
             target == InfoTileTone.Good -> granted.container
             target == InfoTileTone.Bad -> colorScheme.errorContainer
             highlight -> colorScheme.primaryContainer
-            else -> colorScheme.surfaceContainerHighest
+            else -> colorScheme.surfaceContainerLow
         }
     }
 
     val iconColor by toneTransition.animateColor(label = "iconColor") { target ->
         when {
-            target == InfoTileTone.Good -> granted.onContainer
-            target == InfoTileTone.Bad -> colorScheme.onErrorContainer
-            highlight -> colorScheme.onPrimaryContainer
-            else -> colorScheme.onSurfaceVariant
+            target == InfoTileTone.Good -> granted.label
+            target == InfoTileTone.Bad -> colorScheme.error
+            highlight -> colorScheme.primary
+            else -> colorScheme.onSurface
         }
     }
 
@@ -967,6 +976,7 @@ fun InfoTile(
         when {
             target == InfoTileTone.Good -> granted.label
             target == InfoTileTone.Bad -> colorScheme.error
+            highlight -> colorScheme.onPrimaryContainer.copy(alpha = 0.85f)
             else -> colorScheme.onSurfaceVariant
         }
     }
@@ -1042,159 +1052,110 @@ fun InfoTile(
         color = cardBgColor,
         shape = cardShape
     ) {
-        Column(
-            modifier = Modifier
-                .then(if (expandIconBox) Modifier.fillMaxHeight() else Modifier)
-                .padding(14.dp)
-        ) {
-            Box(
+        Box(modifier = Modifier.fillMaxWidth()) {
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .then(
-                        if (expandIconBox) Modifier.weight(1f).heightIn(min = 82.dp)
-                        else Modifier.height(82.dp)
-                    )
-                    .clip(pers.widgetCorner(12.dp, 82.dp))
-                    .background(iconBoxBgColor),
-                contentAlignment = Alignment.Center
+                    .then(if (expandIconBox) Modifier.fillMaxHeight() else Modifier)
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalArrangement = Arrangement.SpaceBetween
             ) {
-                if (useBento) {
-                    val (bentoShape, bentoIcon) = when (bentoProfileValue) {
-                        "1" -> BentoShapes.SoftBurst to Icons.Rounded.OfflineBolt
-                        "3" -> BentoShapes.Clover4 to Icons.Rounded.EnergySavingsLeaf
-                        else -> BentoShapes.Cookie9 to Icons.Rounded.Water
-                    }
-                    MorphBadge(
-                        shape = bentoShape,
-                        color = colorScheme.primary,
-                        size = 44.dp,
-                        pressedShape = BentoShapes.Sunny,
-                        engaged = { bentoPress },
-                        spin = 25f,
-                        spinTrigger = isManualMode
-                    ) {
-                        AnimatedContent(
-                            targetState = if (isLoading) null else bentoIcon,
-                            transitionSpec = {
-                                (fadeIn(motion.defaultEffectsSpec()) + scaleIn(motion.defaultSpatialSpec(), initialScale = 0.4f))
-                                    .togetherWith(fadeOut(motion.defaultEffectsSpec()) + scaleOut(motion.defaultSpatialSpec(), targetScale = 0.4f))
-                            },
-                            label = "TileBentoBadgeContent"
-                        ) { glyph ->
-                            if (glyph == null) {
-                                LoadingIndicator(
-                                    modifier = Modifier.size(22.dp),
-                                    color = colorScheme.onPrimary
-                                )
-                            } else {
-                                Icon(
-                                    imageVector = glyph,
-                                    contentDescription = null,
-                                    tint = colorScheme.onPrimary,
-                                    modifier = Modifier.size(22.dp)
-                                )
-                            }
-                        }
-                    }
-                } else {
-                    AnimatedContent(
-                        targetState = isLoading,
-                        transitionSpec = {
-                            fadeIn(animationSpec = tween(160)) togetherWith fadeOut(animationSpec = tween(120))
-                        },
-                        label = "TileIconLoadingAnim"
-                    ) { loading ->
-                        if (loading) {
-                            ContainedLoadingIndicator(modifier = Modifier.size(28.dp))
-                        } else {
-                            AnimatedContent(
-                                targetState = iconOverride ?: icon,
-                                transitionSpec = {
-                                    (fadeIn(animationSpec = tween(260)) +
-                                            scaleIn(initialScale = 0.7f, animationSpec = spring(
-                                                dampingRatio = Spring.DampingRatioMediumBouncy,
-                                                stiffness = Spring.StiffnessMedium
-                                            )))
-                                        .togetherWith(
-                                            fadeOut(animationSpec = tween(120)) +
-                                                    scaleOut(targetScale = 1.25f, animationSpec = tween(120))
-                                        )
-                                },
-                                label = "TileIconSwap"
-                            ) { targetIcon ->
-                                Icon(
-                                    imageVector = targetIcon,
-                                    contentDescription = null,
-                                    tint = iconColor,
-                                    modifier = Modifier.size(36.dp)
-                                )
-                            }
-                        }
-                    }
-                }
-
-                if (isManualMode != null) {
-                    HomeModeTag(
-                        isManualMode = isManualMode,
-                        tint = iconColor.copy(alpha = 0.78f),
-                        modifier = Modifier
-                            .align(Alignment.BottomStart)
-                            .padding(8.dp)
-                    )
-                }
-
-                // Strip-3 indicator at bottom-end when Manual mode can open the profile dialog.
-                androidx.compose.animation.AnimatedVisibility(
-                    visible = isManualMode == true,
-                    enter = fadeIn(motion.defaultEffectsSpec()),
-                    exit = fadeOut(motion.defaultEffectsSpec()),
-                    modifier = Modifier
-                        .align(Alignment.BottomEnd)
-                        .padding(8.dp)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Menu,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp),
-                        tint = iconColor.copy(alpha = 0.6f)
-                    )
+                    val activeGlyph = if (useBento) {
+                        when (bentoProfileValue) {
+                            "1" -> Icons.Rounded.OfflineBolt
+                            "3" -> Icons.Rounded.EnergySavingsLeaf
+                            else -> Icons.Rounded.Water
+                        }
+                    } else {
+                        iconOverride ?: icon
+                    }
+
+                    AnimatedContent(
+                        targetState = if (isLoading) null else activeGlyph,
+                        transitionSpec = {
+                            fadeIn(animationSpec = tween(180)) togetherWith fadeOut(animationSpec = tween(120))
+                        },
+                        label = "MiuixTileIconAnim"
+                    ) { glyph ->
+                        if (glyph == null) {
+                            LoadingIndicator(
+                                modifier = Modifier.size(22.dp),
+                                color = iconColor
+                            )
+                        } else {
+                            Icon(
+                                imageVector = glyph,
+                                contentDescription = null,
+                                tint = iconColor,
+                                modifier = Modifier.size(24.dp)
+                            )
+                        }
+                    }
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        if (isManualMode != null) {
+                            HomeModeTag(
+                                isManualMode = isManualMode,
+                                tint = iconColor.copy(alpha = 0.85f)
+                            )
+                        }
+                        if (isManualMode == true) {
+                            Icon(
+                                imageVector = Icons.Rounded.Menu,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp),
+                                tint = iconColor.copy(alpha = 0.7f)
+                            )
+                        } else if (showArrow) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                                tint = colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                            )
+                        }
+                    }
                 }
 
-                // Thin progress strip along the bottom edge while holding.
-                if (onLongClick != null && holdProgress.value > 0.01f) {
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.BottomStart)
-                            .fillMaxWidth(holdProgress.value.coerceIn(0f, 1f))
-                            .height(2.5.dp)
-                            .background(colorScheme.primary.copy(alpha = 0.75f))
+                Spacer(modifier = Modifier.height(14.dp))
+
+                Column {
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    BlurCrossfadeText(
+                        text = value,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = valueColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
 
-            Spacer(modifier = Modifier.height(14.dp))
-            
-            Column(
-                modifier = Modifier.padding(horizontal = 4.dp)
-            ) {
-                Text(
-                    text = label, 
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                
-                BlurCrossfadeText(
-                    text = value,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = valueColor,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+            if (onLongClick != null && holdProgress.value > 0.01f) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .fillMaxWidth(holdProgress.value.coerceIn(0f, 1f))
+                        .height(2.5.dp)
+                        .background(colorScheme.primary.copy(alpha = 0.85f))
                 )
             }
-            Spacer(modifier = Modifier.height(4.dp))
         }
     }
 }
@@ -1307,88 +1268,169 @@ fun DeviceInfoCard() {
 
             Column(
                 modifier = Modifier.padding(horizontal = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp) 
+                verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp) 
-                ) {
-                    DeviceInfoGridItem(
-                        modifier = Modifier.weight(1f),
-                        title = stringResource(R.string.kernel_version), 
-                        value = kernelVer
-                    )
-                    DeviceInfoGridItem(
-                        modifier = Modifier.weight(1f),
-                        title = stringResource(R.string.device_name), 
-                        value = realDeviceName
-                    )
-                }
-
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    DeviceInfoGridItem(
-                        modifier = Modifier.weight(1f),
-                        title = stringResource(R.string.str_chipset), 
-                        value = chipsetName
-                    )
-                    DeviceInfoGridItem(
-                        modifier = Modifier.weight(1f),
-                        title = stringResource(R.string.azenith_version), 
-                        value = appVer
-                    )
-                }
+                DeviceInfoMiuixRow(
+                    icon = Icons.Outlined.LocalOffer,
+                    title = stringResource(R.string.azenith_version),
+                    value = appVer
+                )
+                DeviceInfoMiuixRow(
+                    icon = Icons.Outlined.Memory,
+                    title = stringResource(R.string.kernel_version),
+                    value = kernelVer
+                )
+                DeviceInfoMiuixRow(
+                    icon = Icons.Outlined.Smartphone,
+                    title = stringResource(R.string.device_name),
+                    value = realDeviceName
+                )
+                DeviceInfoMiuixRow(
+                    icon = Icons.Outlined.DeveloperBoard,
+                    title = stringResource(R.string.str_chipset),
+                    value = chipsetName.ifBlank { "-" }
+                )
 
                 if (isExpanded) {
-                    Column(
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-
-                        
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            DeviceInfoGridItem(
-                                modifier = Modifier.weight(1f),
-                                title = stringResource(R.string.fingerprint), 
-                                value = Build.FINGERPRINT
-                            )
-                            DeviceInfoGridItem(
-                                modifier = Modifier.weight(1f),
-                                title = stringResource(R.string.selinux_status), 
-                                value = selinux
-                            )
-                        }
-
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            DeviceInfoGridItem(
-                                modifier = Modifier.weight(1f),
-                                title = stringResource(R.string.instruction_sets), 
-                                value = Build.SUPPORTED_ABIS.joinToString(", ")
-                            )
-                            DeviceInfoGridItem(
-                                modifier = Modifier.weight(1f),
-                                title = stringResource(R.string.android_version), 
-                                value = "${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})"
-                            )
-                        }
-                    }
+                    DeviceInfoMiuixRow(
+                        icon = Icons.Outlined.Fingerprint,
+                        title = stringResource(R.string.fingerprint),
+                        value = Build.FINGERPRINT
+                    )
+                    DeviceInfoMiuixRow(
+                        icon = Icons.Outlined.VerifiedUser,
+                        title = stringResource(R.string.selinux_status),
+                        value = selinux.ifBlank { "-" }
+                    )
+                    DeviceInfoMiuixRow(
+                        icon = Icons.Outlined.Code,
+                        title = stringResource(R.string.instruction_sets),
+                        value = Build.SUPPORTED_ABIS.joinToString(", ")
+                    )
+                    DeviceInfoMiuixRow(
+                        icon = Icons.Outlined.Android,
+                        title = stringResource(R.string.android_version),
+                        value = "${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})"
+                    )
                 }
             }
         }
     }
 }
 
+
+@Composable
+private fun DeviceInfoMiuixRow(
+    icon: ImageVector,
+    title: String,
+    value: String
+) {
+    val colorScheme = MaterialTheme.colorScheme
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = colorScheme.onSurface,
+            modifier = Modifier.size(22.dp)
+        )
+        Spacer(Modifier.width(16.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = colorScheme.onSurface
+            )
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = value,
+                style = MaterialTheme.typography.bodySmall,
+                color = colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+@Composable
+fun HomeLinksCard(
+    onSupportClick: () -> Unit,
+    onLearnMoreClick: () -> Unit
+) {
+    val colorScheme = MaterialTheme.colorScheme
+    val shape = currentPersonalization().widgetCorner(16.dp)
+    Surface(
+        shape = shape,
+        color = colorScheme.surfaceContainerLow,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            HomeLinkRow(
+                icon = Icons.Outlined.FavoriteBorder,
+                titleRes = R.string.support_us,
+                descRes = R.string.support_us_desc,
+                onClick = onSupportClick
+            )
+            HomeLinkRow(
+                icon = Icons.Outlined.Info,
+                titleRes = R.string.learn_more,
+                descRes = R.string.learn_more_desc,
+                onClick = onLearnMoreClick
+            )
+        }
+    }
+}
+
+@Composable
+private fun HomeLinkRow(
+    icon: ImageVector,
+    titleRes: Int,
+    descRes: Int,
+    onClick: () -> Unit
+) {
+    val colorScheme = MaterialTheme.colorScheme
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .gamepadFocusOutline(shape = RoundedCornerShape(0.dp), onActivate = onClick, register = true)
+            .clickable { onClick() }
+            .padding(horizontal = 16.dp, vertical = 15.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = colorScheme.onSurface,
+            modifier = Modifier.size(22.dp)
+        )
+        Spacer(modifier = Modifier.width(16.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = stringResource(titleRes),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = colorScheme.onSurface
+            )
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                text = stringResource(descRes),
+                style = MaterialTheme.typography.bodySmall,
+                color = colorScheme.onSurfaceVariant
+            )
+        }
+        Spacer(modifier = Modifier.width(12.dp))
+        Icon(
+            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+            contentDescription = stringResource(R.string.cd_open_link),
+            modifier = Modifier.size(20.dp),
+            tint = colorScheme.onSurfaceVariant
+        )
+    }
+}
 
 @Composable
 fun DeviceInfoGridItem(modifier: Modifier = Modifier, title: String, value: String) {

@@ -263,27 +263,28 @@ fun AZenithTheme(
     MiuixTheme(controller = miuixController) {
         val miuix = MiuixTheme.colorScheme
         val baseM3 = if (darkTheme) darkColorScheme() else lightColorScheme()
+        val pageBg = if (amoledMode) Color.Black else miuix.surface
         val bridgedScheme = baseM3.copy(
             primary = miuix.primary,
             onPrimary = miuix.onPrimary,
-            primaryContainer = miuix.primaryContainer,
-            onPrimaryContainer = miuix.onPrimaryContainer,
+            primaryContainer = miuix.tertiaryContainer,
+            onPrimaryContainer = miuix.onTertiaryContainer,
             secondary = miuix.secondary,
             onSecondary = miuix.onSecondary,
-            secondaryContainer = miuix.secondaryContainer,
-            onSecondaryContainer = miuix.onSecondaryContainer,
+            secondaryContainer = miuix.tertiaryContainer,
+            onSecondaryContainer = miuix.onTertiaryContainer,
             tertiary = miuix.primaryVariant,
             onTertiary = miuix.onPrimaryVariant,
             tertiaryContainer = miuix.tertiaryContainer,
             onTertiaryContainer = miuix.onTertiaryContainer,
-            background = if (amoledMode) Color.Black else miuix.background,
-            onBackground = miuix.onBackground,
-            surface = if (amoledMode) Color.Black else miuix.background,
+            background = pageBg,
+            onBackground = miuix.onSurface,
+            surface = pageBg,
             onSurface = miuix.onSurface,
             surfaceVariant = miuix.surfaceVariant,
-            onSurfaceVariant = miuix.onSurfaceVariantSummary,
-            surfaceDim = if (amoledMode) Color.Black else miuix.background,
-            surfaceBright = miuix.surface,
+            onSurfaceVariant = miuix.onSurface.copy(alpha = 0.62f),
+            surfaceDim = pageBg,
+            surfaceBright = miuix.surfaceContainerHigh,
             surfaceContainerLowest = miuix.surfaceContainer,
             surfaceContainerLow = miuix.surfaceContainer,
             surfaceContainer = miuix.surfaceContainer,
@@ -305,8 +306,6 @@ fun AZenithTheme(
             // Text scale is applied at the theme root so every descendant -- including
             // screens composed outside this composition -- inherits one multiplier.
             LocalDensity provides Density(density.density, density.fontScale * pers.textScale),
-            // Replace Android's default stretch overscroll globally with rubber-band bounce.
-            LocalOverscrollFactory provides rememberBounceOverscrollFactory()
         ) {
             MaterialExpressiveTheme(
                 colorScheme = animatedColorScheme,

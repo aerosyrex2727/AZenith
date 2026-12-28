@@ -156,17 +156,10 @@ fun ExpressiveList(
                 cornerRadius = cardCorner,
                 colors = MiuixCardDefaults.defaultColors(color = containerColor)
             ) {
-                content.forEachIndexed { index, itemContent ->
+                content.forEach { itemContent ->
                     val shape = RoundedCornerShape(0.dp)
                     Column(modifier = Modifier.fillMaxWidth()) {
                         ProvideRowShape(shape) { itemContent() }
-                        if (index < content.lastIndex) {
-                            HorizontalDivider(
-                                modifier = Modifier.padding(horizontal = 16.dp),
-                                thickness = 0.5.dp,
-                                color = dividerColor
-                            )
-                        }
                     }
                 }
             }
@@ -791,17 +784,10 @@ fun ExpressiveColumn(
                 cornerRadius = cardCorner,
                 colors = MiuixCardDefaults.defaultColors(color = MiuixTheme.colorScheme.surfaceContainer)
             ) {
-                content.forEachIndexed { index, itemContent ->
+                content.forEach { itemContent ->
                     val shape = RoundedCornerShape(0.dp)
                     Column(modifier = Modifier.fillMaxWidth()) {
                         ProvideRowShape(shape) { itemContent() }
-                        if (index < content.lastIndex) {
-                            HorizontalDivider(
-                                modifier = Modifier.padding(horizontal = 16.dp),
-                                thickness = 0.5.dp,
-                                color = dividerColor
-                            )
-                        }
                     }
                 }
             }
@@ -813,14 +799,11 @@ fun ExpressiveColumn(
 fun LeadingIcon(
     icon: ImageVector,
     contentDescription: String? = null,
-    containerColor: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
-    contentColor: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.primary
+    containerColor: androidx.compose.ui.graphics.Color = Color.Transparent,
+    contentColor: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.onSurface
 ) {
     Box(
-        modifier = Modifier
-            .size(36.dp)
-            .clip(azShape(12.dp))
-            .background(containerColor),
+        modifier = Modifier.size(28.dp),
         contentAlignment = Alignment.Center
     ) {
         Icon(
@@ -834,19 +817,15 @@ fun LeadingIcon(
 
 @Composable
 fun SmallLeadingIcon(icon: ImageVector) {
-    val cs = MaterialTheme.colorScheme
-    Surface(
-        shape = azShape(12.dp),
-        color = cs.primary.copy(alpha = 0.12f),
-        modifier = Modifier.size(36.dp)
+    Box(
+        modifier = Modifier.size(28.dp),
+        contentAlignment = Alignment.Center
     ) {
         Icon(
             icon,
             contentDescription = null,
-            tint = cs.primary,
-            modifier = Modifier
-                .padding(7.dp)
-                .size(22.dp)
+            tint = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.size(22.dp)
         )
     }
 }
