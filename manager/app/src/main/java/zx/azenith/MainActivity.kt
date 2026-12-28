@@ -100,8 +100,8 @@ import dev.chrisbanes.haze.blur.HazeBlurStyle
 import dev.chrisbanes.haze.blur.material3.Material3
 import dev.chrisbanes.haze.blur.hazeBlur
 import dev.chrisbanes.haze.hazeSource
+import zx.azenith.ui.component.LiquidGlassNavBar
 import zx.azenith.ui.component.LocalAppBackdrop
-import zx.azenith.ui.component.liquidGlassNavBar
 import java.io.File
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -1434,7 +1434,26 @@ fun BottomNavBar(
     // there is a haze source to sample behind it; without one the bar would be
     // an invisible hole, which is why the mock has to opt in differently.
     val liquidGlass = isBlurEnabled && backdrop != null
-    val blurring = isBlurEnabled && !liquidGlass && hazeState != null
+    if (liquidGlass) {
+        LiquidGlassNavBar(
+            items = items,
+            selectedRoute = selectedRoute,
+            backdrop = backdrop,
+            onItemSelected = onItemSelected,
+            modifier = modifier,
+            pagerState = pagerState,
+            selectionRouteOverride = selectionRouteOverride,
+            navScale = navScale,
+            navSpacing = navSpacing,
+            navShape = navShape,
+            navLabels = navLabels,
+            vibrantNav = vibrantNav,
+            interactive = interactive,
+            applySystemNavInset = applySystemNavInset
+        )
+        return
+    }
+    val blurring = isBlurEnabled && hazeState != null
 
     // Read from the configuration rather than a constant: the bar has to keep
     // its margin on a narrow screen too, where a hard-coded cap would overflow.
@@ -1518,21 +1537,8 @@ fun BottomNavBar(
                 // values around it, which all interpolate.
                 .then(if (pinned) Modifier.fillMaxWidth() else Modifier.wrapContentWidth())
                 .widthIn(max = if (pinned) Dp.Unspecified else floatingMaxWidth)
-                .then(
-                    when {
-                        liquidGlass -> Modifier.liquidGlassNavBar(
-                            backdrop = backdrop,
-                            shape = barRadius,
-                            tintColor = if (accentBar) {
-                                MaterialTheme.colorScheme.primaryContainer
-                                    .darken(NAV_BAR_DARKEN).copy(alpha = 0.28f)
-                            } else {
-                                MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.24f)
-                            }
-                        )
-                        blurring -> Modifier
-                            .clip(barRadius)
-                            .hazeBlur(
+                .clip(barRadius)
+                .then(if (blurring) Modifier.hazeBlur(
                                 input = HazeInput.Sources(hazeState),
                                 style = HazeBlurStyle.Material3(
                                     containerColor = if (accentBar) {
@@ -1542,10 +1548,7 @@ fun BottomNavBar(
                                         MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.4f)
                                     }
                                 ) { blurRadius(24.dp) }
-                            )
-                        else -> Modifier.clip(barRadius)
-                    }
-                ),
+                            ) else Modifier),
             shape = barRadius,
             // Tinted off the accent rather than the surface: an OEM theme can
             // resolve surfaceContainer to plain grey or black, which leaves the
@@ -1553,7 +1556,7 @@ fun BottomNavBar(
             // accent at container strength, so darkening it a little gives a
             // colour that belongs to the theme without competing with the pill.
             color = when {
-                liquidGlass || blurring -> Color.Transparent
+                blurring -> Color.Transparent
                 accentBar -> MaterialTheme.colorScheme.primaryContainer.darken(NAV_BAR_DARKEN)
                 pinned -> MaterialTheme.colorScheme.surfaceContainerHigh
                 else -> MaterialTheme.colorScheme.surfaceContainer
