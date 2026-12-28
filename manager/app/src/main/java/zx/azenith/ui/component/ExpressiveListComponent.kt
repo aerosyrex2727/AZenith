@@ -60,7 +60,13 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import top.yukonga.miuix.kmp.basic.Card as MiuixCard
+import top.yukonga.miuix.kmp.basic.CardDefaults as MiuixCardDefaults
+import top.yukonga.miuix.kmp.basic.SmallTitle as MiuixSmallTitle
+import top.yukonga.miuix.kmp.basic.Switch as MiuixSwitch
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -127,40 +133,37 @@ fun ExpressiveList(
     modifier: Modifier = Modifier,
     title: String = "",
     content: List<@Composable () -> Unit>,
-    containerColor: Color = MaterialTheme.colorScheme.surfaceContainerLow,
+    containerColor: Color = MiuixTheme.colorScheme.surfaceContainer,
 ) {
     if (content.isEmpty()) return
     val m = currentPersonalization().cornerMultiplier
+    val cardCorner = 16.dp * m
+    val dividerColor = MiuixTheme.colorScheme.dividerLine
 
     Column(modifier = modifier) {
         if (title.isNotEmpty()) {
-            Text(
+            MiuixSmallTitle(
                 text = title,
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(start = 16.dp, bottom = 8.dp)
+                insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
             )
         }
         CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
-            Column(
-                modifier = Modifier.clip(
-                    singleShape(m)
-                ),
-                verticalArrangement = Arrangement.spacedBy(2.dp)
+            MiuixCard(
+                modifier = Modifier.fillMaxWidth(),
+                cornerRadius = cardCorner,
+                colors = MiuixCardDefaults.defaultColors(color = containerColor)
             ) {
                 content.forEachIndexed { index, itemContent ->
-                    val shape = when {
-                        content.size == 1 -> singleShape(m)
-                        index == 0 -> topShape(m)
-                        index == content.size - 1 -> bottomShape(m)
-                        else -> middleShape(m)
-                    }
-                    Column(
-                        modifier = Modifier
-                            .clip(shape)
-                            .background(containerColor, shape)
-                    ) {
+                    val shape = RoundedCornerShape(0.dp)
+                    Column(modifier = Modifier.fillMaxWidth()) {
                         ProvideRowShape(shape) { itemContent() }
+                        if (index < content.lastIndex) {
+                            HorizontalDivider(
+                                modifier = Modifier.padding(horizontal = 16.dp),
+                                thickness = 0.5.dp,
+                                color = dividerColor
+                            )
+                        }
                     }
                 }
             }
@@ -520,29 +523,10 @@ fun ExpressiveSwitchItem(
             }
         },
         trailingContent = {
-            Switch(
+            MiuixSwitch(
                 checked = checked,
-                enabled = enabled,
-                thumbContent = {
-                    if (checked) {
-                        Icon(
-                            imageVector = Icons.Filled.Check,
-                            contentDescription = null,
-                            tint = if (enabled) MaterialTheme.colorScheme.primary
-                            else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f),
-                            modifier = Modifier.size(SwitchDefaults.IconSize),
-                        )
-                    } else {
-                        Icon(
-                            imageVector = Icons.Filled.Close,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.surfaceContainerHighest,
-                            modifier = Modifier.size(SwitchDefaults.IconSize),
-                        )
-                    }
-                }, 
                 onCheckedChange = handleCheckedChange,
-                interactionSource = interactionSource
+                enabled = enabled
             )
         },
         supportingContent = summary?.let { { Text(it) } },
@@ -790,36 +774,33 @@ fun ExpressiveColumn(
 ) {
     if (content.isEmpty()) return
     val m = currentPersonalization().cornerMultiplier
+    val cardCorner = 16.dp * m
+    val dividerColor = MiuixTheme.colorScheme.dividerLine
 
     Column(modifier = modifier) {
         if (title.isNotEmpty()) {
-            Text(
+            MiuixSmallTitle(
                 text = title,
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(start = 16.dp, bottom = 8.dp)
+                insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
             )
         }
         CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
-            Column(
-                modifier = Modifier.clip(
-                    singleShape(m)
-                ),
-                verticalArrangement = Arrangement.spacedBy(2.dp)
+            MiuixCard(
+                modifier = Modifier.fillMaxWidth(),
+                cornerRadius = cardCorner,
+                colors = MiuixCardDefaults.defaultColors(color = MiuixTheme.colorScheme.surfaceContainer)
             ) {
                 content.forEachIndexed { index, itemContent ->
-                    val shape = when {
-                        content.size == 1 -> singleShape(m)
-                        index == 0 -> topShape(m)
-                        index == content.size - 1 -> bottomShape(m)
-                        else -> middleShape(m)
-                    }
-                    Column(
-                        modifier = Modifier
-                            .clip(shape)
-                            .background(MaterialTheme.colorScheme.surfaceContainerLow, shape)
-                    ) {
+                    val shape = RoundedCornerShape(0.dp)
+                    Column(modifier = Modifier.fillMaxWidth()) {
                         ProvideRowShape(shape) { itemContent() }
+                        if (index < content.lastIndex) {
+                            HorizontalDivider(
+                                modifier = Modifier.padding(horizontal = 16.dp),
+                                thickness = 0.5.dp,
+                                color = dividerColor
+                            )
+                        }
                     }
                 }
             }

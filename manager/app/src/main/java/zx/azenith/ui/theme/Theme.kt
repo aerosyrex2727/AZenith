@@ -35,6 +35,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.core.view.WindowInsetsControllerCompat
 import com.materialkolor.dynamiccolor.ColorSpec
 import com.materialkolor.material3.rememberDynamicColorScheme
+import androidx.compose.material3.lightColorScheme
+import top.yukonga.miuix.kmp.theme.ColorSchemeMode
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.theme.ThemeController as MiuixThemeController
 import zx.azenith.ExpressiveShapes
 import zx.azenith.ui.component.rememberBounceOverscrollFactory
 
@@ -226,76 +230,16 @@ fun AZenithTheme(
     val systemDarkTheme = isSystemInDarkTheme()
     val darkTheme = darkOverride ?: themeState.colorMode.getDarkThemeValue(systemDarkTheme)
     val amoledMode = themeState.colorMode == ColorMode.DARKAMOLED
-    val isDynamic = themeState.keyColor == 0
-    val colorSpec = themeState.colorSpec.librarySpec
 
-    val rawColorScheme = if (isDynamic) {
-        val baseScheme = when {
-            Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
-                if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-            else ->
-                if (darkTheme) darkColorScheme() else expressiveLightColorScheme()
-        }
-        rememberDynamicColorScheme(
-            seedColor = baseScheme.primary,
-            isDark = darkTheme,
-            isAmoled = amoledMode,
-            specVersion = colorSpec,
-            primary = baseScheme.primary,
-            secondary = baseScheme.secondary,
-            tertiary = baseScheme.tertiary,
-            neutral = baseScheme.surface,
-            neutralVariant = baseScheme.surfaceVariant,
-            error = baseScheme.error
+    // Authentic Miuix / HyperOS theme controller (neutral HyperOS surfaces + HyperOS Blue,
+    // no Material You Dynamic Color).
+    val miuixController = remember(darkTheme) {
+        MiuixThemeController(
+            colorSchemeMode = if (darkTheme) ColorSchemeMode.Dark else ColorSchemeMode.Light
         )
-    } else {
-        rememberDynamicColorScheme(
-            seedColor = Color(themeState.keyColor),
-            isDark = darkTheme,
-            isAmoled = amoledMode,
-            specVersion = colorSpec,
-        )
-    }
-
-    val colorScheme = if (amoledMode) {
-        rawColorScheme.copy(
-            background = Color.Black,
-            surface = Color.Black,
-            surfaceDim = Color.Black,
-            surfaceContainerLowest = Color.Black,
-            surfaceContainerLow = Color(0xFF0A0A0A)
-        )
-    } else if (!darkTheme) {
-        rawColorScheme.copy(
-            background = rawColorScheme.surfaceVariant,
-            surface = rawColorScheme.surfaceVariant
-        )
-    } else {
-        // Enforce true Material 3 tonal dark surfaces: NEVER pitch black unless AMOLED mode is explicitly enabled
-        if (rawColorScheme.surfaceContainerLowest == Color.Black || rawColorScheme.surface == Color.Black || rawColorScheme.background == Color.Black) {
-            val safeSurface = if (rawColorScheme.surface == Color.Black) Color(0xFF141218) else rawColorScheme.surface
-            val safeLowest = if (rawColorScheme.surfaceContainerLowest == Color.Black) Color(0xFF0F0D13) else rawColorScheme.surfaceContainerLowest
-            val safeBackground = safeSurface
-            val safeDim = if (rawColorScheme.surfaceDim == Color.Black) safeSurface else rawColorScheme.surfaceDim
-            rawColorScheme.copy(
-                background = safeBackground,
-                surface = safeSurface,
-                surfaceDim = safeDim,
-                surfaceContainerLowest = safeLowest
-            )
-        } else {
-            rawColorScheme.copy(
-                background = rawColorScheme.surface
-            )
-        }
     }
 
     val view = androidx.compose.ui.platform.LocalView.current
-    val animatedColorScheme = animateColorSchemeAsState(
-        targetColorScheme = colorScheme
-            .withAccentIntensity(pers.accentIntensity)
-    )
-    
     val orientation = androidx.compose.ui.platform.LocalConfiguration.current.orientation
     LaunchedEffect(darkTheme, orientation) {
         (context as? zx.azenith.MainActivity)?.updateAppDarkTheme(darkTheme)
@@ -316,21 +260,62 @@ fun AZenithTheme(
         controller.isAppearanceLightNavigationBars = !darkTheme
     }
 
-    CompositionLocalProvider(
-        LocalPersonalization provides pers,
-        // Text scale is applied at the theme root so every descendant -- including
-        // screens composed outside this composition -- inherits one multiplier.
-        LocalDensity provides Density(density.density, density.fontScale * pers.textScale),
-        // Replace Android's default stretch overscroll globally with rubber-band bounce.
-        LocalOverscrollFactory provides rememberBounceOverscrollFactory()
-    ) {
-        MaterialExpressiveTheme(
-            colorScheme = animatedColorScheme,
-            typography = Typography,
-            shapes = if (pers.isStockShape) ExpressiveShapes else pers.shapes,
-            motionScheme = MotionScheme.expressive(),
-            content = content
+    MiuixTheme(controller = miuixController) {
+        val miuix = MiuixTheme.colorScheme
+        val baseM3 = if (darkTheme) darkColorScheme() else lightColorScheme()
+        val bridgedScheme = baseM3.copy(
+            primary = miuix.primary,
+            onPrimary = miuix.onPrimary,
+            primaryContainer = miuix.primaryContainer,
+            onPrimaryContainer = miuix.onPrimaryContainer,
+            secondary = miuix.secondary,
+            onSecondary = miuix.onSecondary,
+            secondaryContainer = miuix.secondaryContainer,
+            onSecondaryContainer = miuix.onSecondaryContainer,
+            tertiary = miuix.primaryVariant,
+            onTertiary = miuix.onPrimaryVariant,
+            tertiaryContainer = miuix.tertiaryContainer,
+            onTertiaryContainer = miuix.onTertiaryContainer,
+            background = if (amoledMode) Color.Black else miuix.background,
+            onBackground = miuix.onBackground,
+            surface = if (amoledMode) Color.Black else miuix.background,
+            onSurface = miuix.onSurface,
+            surfaceVariant = miuix.surfaceVariant,
+            onSurfaceVariant = miuix.onSurfaceVariantSummary,
+            surfaceDim = if (amoledMode) Color.Black else miuix.background,
+            surfaceBright = miuix.surface,
+            surfaceContainerLowest = miuix.surfaceContainer,
+            surfaceContainerLow = miuix.surfaceContainer,
+            surfaceContainer = miuix.surfaceContainer,
+            surfaceContainerHigh = miuix.surfaceContainerHigh,
+            surfaceContainerHighest = miuix.surfaceContainerHighest,
+            outline = miuix.outline,
+            outlineVariant = miuix.dividerLine,
+            error = miuix.error,
+            onError = miuix.onError,
+            errorContainer = miuix.errorContainer,
+            onErrorContainer = miuix.onErrorContainer,
         )
+        val animatedColorScheme = animateColorSchemeAsState(
+            targetColorScheme = bridgedScheme
+        )
+
+        CompositionLocalProvider(
+            LocalPersonalization provides pers,
+            // Text scale is applied at the theme root so every descendant -- including
+            // screens composed outside this composition -- inherits one multiplier.
+            LocalDensity provides Density(density.density, density.fontScale * pers.textScale),
+            // Replace Android's default stretch overscroll globally with rubber-band bounce.
+            LocalOverscrollFactory provides rememberBounceOverscrollFactory()
+        ) {
+            MaterialExpressiveTheme(
+                colorScheme = animatedColorScheme,
+                typography = Typography,
+                shapes = if (pers.isStockShape) ExpressiveShapes else pers.shapes,
+                motionScheme = MotionScheme.expressive(),
+                content = content
+            )
+        }
     }
 }
 
