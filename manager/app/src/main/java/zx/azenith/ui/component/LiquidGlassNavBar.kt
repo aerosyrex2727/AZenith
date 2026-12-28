@@ -143,19 +143,20 @@ fun LiquidGlassNavBar(
     val screenWidth = LocalConfiguration.current.screenWidthDp.dp
     val outerHorizontalMargin = (16.dp * navScale * navSpacing).coerceAtLeast(10.dp)
     val maxBarWidth = (screenWidth - outerHorizontalMargin * 2).coerceAtLeast(220.dp)
-    val preferredBarWidth = (tabCount * 76f * navScale).dp.coerceAtMost(maxBarWidth)
+    val preferredBarWidth = (tabCount * 82f * navScale).dp.coerceAtMost(maxBarWidth)
 
     val showLabels = navLabels != NavLabelMode.Never
-    val barHeight = (if (showLabels) 64.dp else 56.dp) * navScale
+    val barHeight = (if (showLabels) 58.dp else 52.dp) * navScale
     val barInnerPad = 4.dp * navScale
     val barRadius = RoundedCornerShape(percent = (navShape * 100).toInt().coerceIn(18, 50))
     val pillRadius = RoundedCornerShape(percent = (navShape * 100).toInt().coerceIn(18, 50))
 
     val barTint = when {
-        vibrantNav -> colorScheme.primaryContainer.copy(alpha = if (isDark) 0.16f else 0.24f)
-        isDark -> colorScheme.surfaceContainer.copy(alpha = 0.12f)
-        else -> colorScheme.surfaceContainerLowest.copy(alpha = 0.22f)
+        vibrantNav -> colorScheme.primaryContainer.copy(alpha = if (isDark) 0.26f else 0.30f)
+        isDark -> colorScheme.surfaceContainer.copy(alpha = 0.24f)
+        else -> colorScheme.surfaceContainerLowest.copy(alpha = 0.28f)
     }
+    val barSheen = Color.White.copy(alpha = if (isDark) 0.055f else 0.14f)
 
     val restingPillColor = if (isDark) {
         colorScheme.onSurface.copy(alpha = 0.13f)
@@ -381,7 +382,7 @@ fun LiquidGlassNavBar(
                             shape = { barRadius },
                             effects = {
                                 vibrancy()
-                                blur(4.dp.toPx())
+                                blur(6.dp.toPx())
                                 lens(
                                     16.dp.toPx(),
                                     32.dp.toPx(),
@@ -391,7 +392,10 @@ fun LiquidGlassNavBar(
                             },
                             highlight = { Highlight.Default },
                             shadow = { Shadow.Default },
-                            onDrawSurface = { drawRect(barTint) }
+                            onDrawSurface = {
+                                drawRect(barTint)
+                                drawRect(barSheen)
+                            }
                         )
                         .padding(barInnerPad)
                 ) {
@@ -420,7 +424,7 @@ fun LiquidGlassNavBar(
                                 targetValue = if (isActive) {
                                     colorScheme.primary
                                 } else {
-                                    colorScheme.onSurface.copy(alpha = 0.72f)
+                                    colorScheme.onSurface.copy(alpha = if (isDark) 0.84f else 0.74f)
                                 },
                                 animationSpec = tween(durationMillis = 160),
                                 label = "liquidTabTint"
