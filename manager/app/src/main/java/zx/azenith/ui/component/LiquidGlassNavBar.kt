@@ -152,9 +152,9 @@ fun LiquidGlassNavBar(
     val pillRadius = RoundedCornerShape(percent = (navShape * 100).toInt().coerceIn(18, 50))
 
     val barTint = when {
-        vibrantNav -> colorScheme.primaryContainer.copy(alpha = if (isDark) 0.30f else 0.36f)
-        isDark -> colorScheme.surfaceContainer.copy(alpha = 0.28f)
-        else -> colorScheme.surfaceContainerLowest.copy(alpha = 0.42f)
+        vibrantNav -> colorScheme.primaryContainer.copy(alpha = if (isDark) 0.16f else 0.24f)
+        isDark -> colorScheme.surfaceContainer.copy(alpha = 0.12f)
+        else -> colorScheme.surfaceContainerLowest.copy(alpha = 0.22f)
     }
 
     val restingPillColor = if (isDark) {
@@ -381,12 +381,12 @@ fun LiquidGlassNavBar(
                             shape = { barRadius },
                             effects = {
                                 vibrancy()
-                                blur(10.dp.toPx())
+                                blur(4.dp.toPx())
                                 lens(
-                                    14.dp.toPx(),
-                                    28.dp.toPx(),
+                                    16.dp.toPx(),
+                                    32.dp.toPx(),
                                     true,
-                                    false
+                                    true
                                 )
                             },
                             highlight = { Highlight.Default },
