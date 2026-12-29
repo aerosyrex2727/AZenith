@@ -38,6 +38,8 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -83,6 +85,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
@@ -91,6 +94,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import zx.azenith.R
 import zx.azenith.ui.viewmodel.ApplistViewmodel
 
@@ -141,32 +145,19 @@ fun AppFilterSheet(
         externalHideRequest = externalHideRequest,
         onExternalHideConsumed = onExternalHideConsumed,
         content = { dismissSheet ->
-            val navBar = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-            // Gate mirrors the sheet's own read: solid split sections exist only
-            // over the blurred body, and the sections are never haze themselves.
-            val context = LocalContext.current
-            val settingsPrefs = remember(context) {
-                context.getSharedPreferences("settings", android.content.Context.MODE_PRIVATE)
-            }
-            val isBlurEnabled = settingsPrefs.getBoolean("expressive_blur_ui", false)
-            val sectionGap = if (isBlurEnabled) 2.dp else 16.dp
-            val m = currentPersonalization().cornerMultiplier
-
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(max = 560.dp)
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 24.dp)
-                    .padding(top = if (isBlurEnabled) 8.dp else 4.dp, bottom = navBar + 16.dp)
+                    .padding(horizontal = 20.dp)
+                    .padding(top = 2.dp, bottom = 16.dp)
             ) {
                 ShownCountBadge(shownCount = shownCount)
 
                 Spacer(modifier = Modifier.height(16.dp))
                 FilterGroup(
-                    title = stringResource(R.string.filter_group_type),
-                    boxed = isBlurEnabled,
-                    shape = topShape(m)
+                    title = stringResource(R.string.filter_group_type)
                 ) {
                     FilterToggleButton(
                         label = stringResource(R.string.filter_games),
@@ -176,10 +167,9 @@ fun AppFilterSheet(
                     )
                 }
 
-                Spacer(modifier = Modifier.height(sectionGap))
+                Spacer(modifier = Modifier.height(16.dp))
                 FilterGroup(
-                    title = stringResource(R.string.filter_group_service),
-                    boxed = isBlurEnabled
+                    title = stringResource(R.string.filter_group_service)
                 ) {
                     FilterToggleButton(
                         label = stringResource(R.string.filter_enabled),
@@ -195,10 +185,9 @@ fun AppFilterSheet(
                     )
                 }
 
-                Spacer(modifier = Modifier.height(sectionGap))
+                Spacer(modifier = Modifier.height(16.dp))
                 FilterGroup(
-                    title = stringResource(R.string.filter_group_system),
-                    boxed = isBlurEnabled
+                    title = stringResource(R.string.filter_group_system)
                 ) {
                     SystemSegmentRow(
                         current = viewModel.systemFilter,
@@ -207,14 +196,8 @@ fun AppFilterSheet(
                     )
                 }
 
-                Spacer(modifier = Modifier.height(if (isBlurEnabled) 2.dp else 24.dp))
-                if (isBlurEnabled) {
-                    SolidSectionBox(shape = bottomShape(m)) {
-                        FilterActions(onReset = onReset, onDismiss = dismissSheet)
-                    }
-                } else {
-                    FilterActions(onReset = onReset, onDismiss = dismissSheet)
-                }
+                Spacer(modifier = Modifier.height(22.dp))
+                FilterActions(onReset = onReset, onDismiss = dismissSheet)
             }
         }
     )
@@ -236,47 +219,21 @@ private fun odometerSpecs(motion: MotionScheme): ContentTransform =
 @Composable
 private fun FilterGroup(
     title: String,
-    boxed: Boolean,
-    shape: Shape? = null,
     modifier: Modifier = Modifier,
     content: @Composable FlowRowScope.() -> Unit,
 ) {
-    val resolvedShape = shape ?: middleShape(currentPersonalization().cornerMultiplier)
-    if (boxed) {
-        SolidSectionBox(shape = resolvedShape, modifier = modifier) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(start = 4.dp, bottom = 10.dp)
-            )
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                content = content
-            )
-        }
-    } else {
-        Column(modifier = modifier.fillMaxWidth()) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(start = 4.dp, bottom = 6.dp)
-            )
-            Surface(
-                shape = azShape(20.dp),
-                color = MaterialTheme.colorScheme.surfaceContainer,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                FlowRow(
-                    modifier = Modifier.padding(12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                    content = content
-                )
-            }
-        }
+    Column(modifier = modifier.fillMaxWidth()) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.labelLarge,
+            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            modifier = Modifier.padding(start = 2.dp, bottom = 8.dp)
+        )
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            content = content
+        )
     }
 }
 
@@ -287,15 +244,15 @@ private fun FilterGroup(
 @Composable
 private fun ShownCountBadge(shownCount: Int) {
     val motion = MaterialTheme.motionScheme
-    val scheme = MaterialTheme.colorScheme
+    val miuix = MiuixTheme.colorScheme
     Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         Surface(
-            color = scheme.primaryContainer,
+            color = miuix.secondaryVariant,
             shape = CircleShape
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 5.dp)
             ) {
                 AnimatedContent(
                     targetState = shownCount,
@@ -304,9 +261,9 @@ private fun ShownCountBadge(shownCount: Int) {
                 ) { n ->
                     Text(
                         text = stringResource(R.string.filter_sheet_count, n),
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = scheme.onPrimaryContainer
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Medium,
+                        color = miuix.onSecondaryVariant
                     )
                 }
             }
@@ -314,19 +271,47 @@ private fun ShownCountBadge(shownCount: Int) {
     }
 }
 
-/** Reset / Done -- the split stack's last section when the gate is open. */
+/** Reset / Done — full-width 50/50 HyperOS pill action buttons. */
 @Composable
 private fun FilterActions(onReset: () -> Unit, onDismiss: () -> Unit) {
+    val miuix = MiuixTheme.colorScheme
+    val btnShape = azShape(14.dp)
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        TextButton(onClick = onReset) {
-            Text(stringResource(R.string.reset))
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .height(48.dp)
+                .clip(btnShape)
+                .background(miuix.secondaryVariant)
+                .clickable(onClick = onReset),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = stringResource(R.string.reset),
+                style = MiuixTheme.textStyles.button,
+                fontWeight = FontWeight.Medium,
+                color = miuix.onSecondaryVariant
+            )
         }
-        Button(onClick = onDismiss) {
-            Text(stringResource(R.string.done))
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .height(48.dp)
+                .clip(btnShape)
+                .background(miuix.primary)
+                .clickable(onClick = onDismiss),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = stringResource(R.string.done),
+                style = MiuixTheme.textStyles.button,
+                fontWeight = FontWeight.Medium,
+                color = miuix.onPrimary
+            )
         }
     }
 }
@@ -337,39 +322,52 @@ private fun SystemSegmentRow(
     onSelect: (ApplistViewmodel.SystemFilter) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val miuix = MiuixTheme.colorScheme
     val options = listOf(
         R.string.filter_system_show to ApplistViewmodel.SystemFilter.SHOW_ALL,
         R.string.filter_system_only to ApplistViewmodel.SystemFilter.ONLY_SYSTEM,
         R.string.filter_system_hide to ApplistViewmodel.SystemFilter.HIDE_SYSTEM,
     )
 
-    SingleChoiceSegmentedButtonRow(modifier = modifier) {
-        options.forEachIndexed { index, (labelRes, value) ->
-            SegmentedButton(
-                selected = current == value,
-                onClick = { onSelect(value) },
-                shape = SegmentedButtonDefaults.itemShape(index = index, count = options.size),
-                label = {
-                    Text(
-                        text = stringResource(labelRes),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
+    Row(
+        modifier = modifier
+            .clip(azShape(14.dp))
+            .background(miuix.secondaryVariant)
+            .padding(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        options.forEach { (labelRes, value) ->
+            val selected = current == value
+            val bg by animateColorAsState(
+                targetValue = if (selected) miuix.primary.copy(alpha = 0.16f) else Color.Transparent,
+                label = "sysSegBg"
             )
+            val fg by animateColorAsState(
+                targetValue = if (selected) miuix.primary else miuix.onSecondaryVariant,
+                label = "sysSegFg"
+            )
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(40.dp)
+                    .clip(azShape(10.dp))
+                    .background(bg)
+                    .clickable { onSelect(value) },
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = stringResource(labelRes),
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                    color = fg,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
         }
     }
 }
 
-/**
- * One filter option as a stock M3 filter chip: transparent + outline-variant
- * at rest, secondaryContainer/onSecondaryContainer selected (the tokens'
- * own pairing), 32dp tall with the theme's ripple. The check rides trailing
- * so selecting only grows the right edge -- a leading check shoves the label
- * sideways, which reads as the chip jumping. Container/label/outline colours
- * and the width change all animate on the theme's expressive springs instead
- * of fixed durations, the way material3 animates its own components.
- */
 @Composable
 fun FilterToggleButton(
     label: String,
@@ -378,25 +376,19 @@ fun FilterToggleButton(
     modifier: Modifier = Modifier,
     count: Int? = null,
 ) {
-    val scheme = MaterialTheme.colorScheme
+    val miuix = MiuixTheme.colorScheme
     val motion = MaterialTheme.motionScheme
     val container by animateColorAsState(
-        targetValue = if (selected) scheme.secondaryContainer else Color.Transparent,
+        targetValue = if (selected) miuix.primary.copy(alpha = 0.16f) else miuix.secondaryVariant,
         animationSpec = motion.defaultEffectsSpec(),
         label = "chipContainer"
     )
     val content by animateColorAsState(
-        targetValue = if (selected) scheme.onSecondaryContainer else scheme.onSurfaceVariant,
+        targetValue = if (selected) miuix.primary else miuix.onSecondaryVariant,
         animationSpec = motion.defaultEffectsSpec(),
         label = "chipContent"
     )
-    val outline by animateColorAsState(
-        targetValue = if (selected) Color.Transparent else scheme.outlineVariant,
-        animationSpec = motion.defaultEffectsSpec(),
-        label = "chipOutline"
-    )
 
-    // Squash-and-pop per toggle; first composition skipped so the sheet opens still.
     val toggleScale = remember { Animatable(1f) }
     var bounceArmed by remember { mutableStateOf(false) }
     LaunchedEffect(selected) {
@@ -408,62 +400,60 @@ fun FilterToggleButton(
         }
     }
 
-    FilterChip(
-        selected = selected,
-        onClick = onClick,
-        label = {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(text = label, color = content)
-                if (count != null) {
-                    Spacer(modifier = Modifier.width(6.dp))
-                    AnimatedContent(
-                        targetState = count,
-                        transitionSpec = { odometerSpecs(motion) },
-                        label = "toggleCount"
-                    ) { n ->
-                        Text(
-                            text = n.toString(),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = content.copy(alpha = 0.75f)
-                        )
-                    }
-                }
-            }
-        },
-        trailingIcon = {
-            AnimatedVisibility(
-                visible = selected,
-                enter = scaleIn(
-                    animationSpec = BouncePopSpring,
-                    initialScale = 0.4f
-                ) + fadeIn(motion.defaultEffectsSpec()),
-                exit = scaleOut(
-                    animationSpec = BouncePopSpring,
-                    targetScale = 0.4f
-                ) + fadeOut(motion.defaultEffectsSpec())
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Check,
-                    contentDescription = null,
-                    tint = content,
-                    modifier = Modifier.size(FilterChipDefaults.IconSize)
-                )
-            }
-        },
+    val pillShape = azShape(12.dp)
+    Row(
         modifier = modifier
             .graphicsLayer {
                 scaleX = toggleScale.value
                 scaleY = toggleScale.value
             }
-            .animateContentSize(BounceSizeSpring),
-        colors = FilterChipDefaults.filterChipColors(
-            containerColor = container,
-            labelColor = content,
-            iconColor = content,
-            selectedContainerColor = container,
-            selectedLabelColor = content,
-            selectedTrailingIconColor = content
-        ),
-        border = BorderStroke(1.dp, outline)
-    )
+            .animateContentSize(BounceSizeSpring)
+            .clip(pillShape)
+            .background(container)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+            color = content
+        )
+        if (count != null) {
+            Spacer(modifier = Modifier.width(6.dp))
+            AnimatedContent(
+                targetState = count,
+                transitionSpec = { odometerSpecs(motion) },
+                label = "toggleCount"
+            ) { n ->
+                Text(
+                    text = n.toString(),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = content.copy(alpha = 0.72f)
+                )
+            }
+        }
+        AnimatedVisibility(
+            visible = selected,
+            enter = scaleIn(
+                animationSpec = BouncePopSpring,
+                initialScale = 0.4f
+            ) + fadeIn(motion.defaultEffectsSpec()),
+            exit = scaleOut(
+                animationSpec = BouncePopSpring,
+                targetScale = 0.4f
+            ) + fadeOut(motion.defaultEffectsSpec())
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Spacer(modifier = Modifier.width(6.dp))
+                Icon(
+                    imageVector = Icons.Default.Check,
+                    contentDescription = null,
+                    tint = content,
+                    modifier = Modifier.size(16.dp)
+                )
+            }
+        }
+    }
 }

@@ -34,6 +34,7 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.LocalOverscrollFactory
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -90,6 +91,7 @@ import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.ScrollBehavior as MiuixBarScrollBehavior
 import top.yukonga.miuix.kmp.basic.TopAppBar as MiuixTopAppBar
 import top.yukonga.miuix.kmp.basic.rememberTopAppBarState as rememberMiuixTopAppBarState
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import zx.azenith.ui.component.MiuixArrowBack
 import zx.azenith.ui.component.MiuixArrowRight
 import androidx.compose.runtime.Composable
@@ -697,88 +699,62 @@ private fun TelemetryFilterSheet(
         titleBlurBoxed = true,
         externalHideRequest = externalHideRequest,
         onExternalHideConsumed = onExternalHideConsumed,
-        content = { _ ->
-            val navBar = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-            val context = LocalContext.current
-            val settingsPrefs = remember(context) {
-                context.getSharedPreferences("settings", android.content.Context.MODE_PRIVATE)
-            }
-            val isBlurEnabled = settingsPrefs.getBoolean("expressive_blur_ui", false)
-            val sectionGap = if (isBlurEnabled) 2.dp else 16.dp
-            val m = currentPersonalization().cornerMultiplier
-
+        content = { dismissSheet ->
+            val miuix = MiuixTheme.colorScheme
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(max = 560.dp)
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 24.dp)
-                    .padding(top = if (isBlurEnabled) 8.dp else 4.dp, bottom = navBar + 16.dp)
+                    .padding(horizontal = 20.dp)
+                    .padding(top = 2.dp, bottom = 16.dp)
             ) {
                 TelemetryShownCountBadge(shownCount = shownCount)
 
                 Spacer(modifier = Modifier.height(16.dp))
                 TelemetryFilterGroup(
-                    title = stringResource(R.string.fps_telemetry_sort_by),
-                    boxed = isBlurEnabled,
-                    shape = topShape(m)
+                    title = stringResource(R.string.fps_telemetry_sort_by)
                 ) {
-                    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                        SegmentedButton(
-                            selected = viewModel.sortBy == TelemetrySortBy.NAME,
-                            onClick = { viewModel.sortBy = TelemetrySortBy.NAME },
-                            shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2)
-                        ) {
-                            Text(
-                                text = stringResource(R.string.fps_telemetry_sort_name),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                        SegmentedButton(
-                            selected = viewModel.sortBy == TelemetrySortBy.DURATION,
-                            onClick = { viewModel.sortBy = TelemetrySortBy.DURATION },
-                            shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2)
-                        ) {
-                            Text(
-                                text = stringResource(R.string.fps_telemetry_sort_duration),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
+                    TelemetrySegmentRow(
+                        options = listOf(
+                            stringResource(R.string.fps_telemetry_sort_name) to TelemetrySortBy.NAME,
+                            stringResource(R.string.fps_telemetry_sort_duration) to TelemetrySortBy.DURATION
+                        ),
+                        selected = viewModel.sortBy,
+                        onSelect = { viewModel.sortBy = it }
+                    )
                 }
 
-                Spacer(modifier = Modifier.height(sectionGap))
+                Spacer(modifier = Modifier.height(16.dp))
                 TelemetryFilterGroup(
-                    title = stringResource(R.string.fps_telemetry_sort_order),
-                    boxed = isBlurEnabled,
-                    shape = bottomShape(m)
+                    title = stringResource(R.string.fps_telemetry_sort_order)
                 ) {
-                    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                        SegmentedButton(
-                            selected = viewModel.sortOrder == TelemetrySortOrder.ASCENDING,
-                            onClick = { viewModel.sortOrder = TelemetrySortOrder.ASCENDING },
-                            shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2)
-                        ) {
-                            Text(
-                                text = stringResource(R.string.fps_telemetry_sort_asc),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                        SegmentedButton(
-                            selected = viewModel.sortOrder == TelemetrySortOrder.DESCENDING,
-                            onClick = { viewModel.sortOrder = TelemetrySortOrder.DESCENDING },
-                            shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2)
-                        ) {
-                            Text(
-                                text = stringResource(R.string.fps_telemetry_sort_desc),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
+                    TelemetrySegmentRow(
+                        options = listOf(
+                            stringResource(R.string.fps_telemetry_sort_asc) to TelemetrySortOrder.ASCENDING,
+                            stringResource(R.string.fps_telemetry_sort_desc) to TelemetrySortOrder.DESCENDING
+                        ),
+                        selected = viewModel.sortOrder,
+                        onSelect = { viewModel.sortOrder = it }
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(22.dp))
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                        .clip(azShape(14.dp))
+                        .background(miuix.secondaryVariant)
+                        .clickable(onClick = dismissSheet),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = stringResource(R.string.done),
+                        style = MiuixTheme.textStyles.button,
+                        fontWeight = FontWeight.Medium,
+                        color = miuix.onSecondaryVariant
+                    )
                 }
             }
         }
@@ -786,17 +762,56 @@ private fun TelemetryFilterSheet(
 }
 
 @Composable
+private fun <T> TelemetrySegmentRow(
+    options: List<Pair<String, T>>,
+    selected: T,
+    onSelect: (T) -> Unit,
+) {
+    val miuix = MiuixTheme.colorScheme
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(azShape(14.dp))
+            .background(miuix.secondaryVariant)
+            .padding(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        options.forEach { (label, value) ->
+            val isSelected = selected == value
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(40.dp)
+                    .clip(azShape(10.dp))
+                    .background(if (isSelected) miuix.primary.copy(alpha = 0.16f) else Color.Transparent)
+                    .clickable { onSelect(value) },
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                    color = if (isSelected) miuix.primary else miuix.onSecondaryVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun TelemetryShownCountBadge(shownCount: Int) {
     val motion = MaterialTheme.motionScheme
-    val scheme = MaterialTheme.colorScheme
+    val miuix = MiuixTheme.colorScheme
     Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         Surface(
-            color = scheme.primaryContainer,
+            color = miuix.secondaryVariant,
             shape = CircleShape
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 5.dp)
             ) {
                 AnimatedContent(
                     targetState = shownCount,
@@ -810,9 +825,9 @@ private fun TelemetryShownCountBadge(shownCount: Int) {
                     }
                     Text(
                         text = label,
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = scheme.onPrimaryContainer
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Medium,
+                        color = miuix.onSecondaryVariant
                     )
                 }
             }
@@ -823,47 +838,17 @@ private fun TelemetryShownCountBadge(shownCount: Int) {
 @Composable
 private fun TelemetryFilterGroup(
     title: String,
-    boxed: Boolean,
-    shape: Shape? = null,
     modifier: Modifier = Modifier,
-    content: @Composable FlowRowScope.() -> Unit,
+    content: @Composable () -> Unit,
 ) {
-    val resolvedShape = shape ?: middleShape(currentPersonalization().cornerMultiplier)
-    if (boxed) {
-        SolidSectionBox(shape = resolvedShape, modifier = modifier) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(start = 4.dp, bottom = 10.dp)
-            )
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                content = content
-            )
-        }
-    } else {
-        Column(modifier = modifier.fillMaxWidth()) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(start = 4.dp, bottom = 6.dp)
-            )
-            Surface(
-                shape = azShape(20.dp),
-                color = MaterialTheme.colorScheme.surfaceContainer,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                FlowRow(
-                    modifier = Modifier.padding(12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                    content = content
-                )
-            }
-        }
+    Column(modifier = modifier.fillMaxWidth()) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.labelLarge,
+            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            modifier = Modifier.padding(start = 2.dp, bottom = 8.dp)
+        )
+        content()
     }
 }
 

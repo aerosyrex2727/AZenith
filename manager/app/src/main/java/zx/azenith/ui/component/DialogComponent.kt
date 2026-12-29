@@ -45,7 +45,10 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+import zx.azenith.ui.theme.azShape
 import androidx.compose.ui.zIndex
 import dev.chrisbanes.haze.HazeState
 import kotlin.coroutines.resume
@@ -359,37 +362,62 @@ private fun ConfirmDialog(
         onDismiss = dismiss,
         spec = DialogSpec.Confirm
     ) {
+        val miuix = MiuixTheme.colorScheme
         Text(
             text = visuals.title,
-            style = MaterialTheme.typography.headlineSmall,
-            color = MaterialTheme.colorScheme.onSurface
+            style = MiuixTheme.textStyles.title4,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurface,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth()
         )
         visuals.content?.let { contentText ->
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(14.dp))
             Text(
                 text = contentText,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
-        val context = LocalContext.current
-        Spacer(modifier = Modifier.height(24.dp))
+        Spacer(modifier = Modifier.height(22.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.End
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            TextButton(
-                onClick = dismiss,
-                modifier = Modifier.gamepadFocusOutline(shape = RoundedCornerShape(percent = 50), onActivate = dismiss)
+            val btnShape = azShape(14.dp)
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(48.dp)
+                    .clip(btnShape)
+                    .background(miuix.secondaryVariant)
+                    .gamepadFocusOutline(shape = btnShape, onActivate = dismiss)
+                    .clickable(onClick = dismiss),
+                contentAlignment = Alignment.Center
             ) {
-                Text(text = visuals.dismiss ?: stringResource(id = android.R.string.cancel))
+                Text(
+                    text = visuals.dismiss ?: stringResource(id = android.R.string.cancel),
+                    style = MiuixTheme.textStyles.button,
+                    fontWeight = FontWeight.Medium,
+                    color = miuix.onSecondaryVariant
+                )
             }
-            Spacer(modifier = Modifier.width(8.dp))
-            TextButton(
-                onClick = confirm,
-                modifier = Modifier.gamepadFocusOutline(shape = RoundedCornerShape(percent = 50), onActivate = confirm)
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(48.dp)
+                    .clip(btnShape)
+                    .background(miuix.primary)
+                    .gamepadFocusOutline(shape = btnShape, onActivate = confirm)
+                    .clickable(onClick = confirm),
+                contentAlignment = Alignment.Center
             ) {
-                Text(text = visuals.confirm ?: stringResource(id = android.R.string.ok))
+                Text(
+                    text = visuals.confirm ?: stringResource(id = android.R.string.ok),
+                    style = MiuixTheme.textStyles.button,
+                    fontWeight = FontWeight.Medium,
+                    color = miuix.onPrimary
+                )
             }
         }
     }
@@ -411,38 +439,67 @@ fun CustomContentDialog(
     origin: Offset = Offset(0.5f, 0.5f),
     content: @Composable () -> Unit
 ) {
-    val context = LocalContext.current
     AZenithDialog(
         visible = visible,
         onDismiss = onDismiss,
         origin = origin,
         spec = DialogSpec.Confirm
     ) {
+        val miuix = MiuixTheme.colorScheme
         Text(
             text = title,
-            style = MaterialTheme.typography.headlineSmall,
-            color = MaterialTheme.colorScheme.onSurface
+            style = MiuixTheme.textStyles.title4,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurface,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth()
         )
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(14.dp))
         content()
-        Spacer(modifier = Modifier.height(24.dp))
+        Spacer(modifier = Modifier.height(22.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.End
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            TextButton(
-                onClick = onDismiss,
-                modifier = Modifier.gamepadFocusOutline(shape = RoundedCornerShape(percent = 50), onActivate = onDismiss)
+            val btnShape = azShape(14.dp)
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(48.dp)
+                    .clip(btnShape)
+                    .background(miuix.secondaryVariant)
+                    .gamepadFocusOutline(shape = btnShape, onActivate = onDismiss)
+                    .clickable(onClick = onDismiss),
+                contentAlignment = Alignment.Center
             ) {
-                Text(text = dismissText)
+                Text(
+                    text = dismissText,
+                    style = MiuixTheme.textStyles.button,
+                    fontWeight = FontWeight.Medium,
+                    color = miuix.onSecondaryVariant
+                )
             }
-            Spacer(modifier = Modifier.width(8.dp))
-            TextButton(
-                onClick = onConfirm,
-                enabled = confirmEnabled,
-                modifier = Modifier.gamepadFocusOutline(shape = RoundedCornerShape(percent = 50), onActivate = onConfirm)
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(48.dp)
+                    .clip(btnShape)
+                    .background(
+                        if (confirmEnabled) miuix.primary else miuix.disabledPrimaryButton
+                    )
+                    .gamepadFocusOutline(
+                        shape = btnShape,
+                        onActivate = { if (confirmEnabled) onConfirm() }
+                    )
+                    .clickable(enabled = confirmEnabled, onClick = onConfirm),
+                contentAlignment = Alignment.Center
             ) {
-                Text(text = confirmText)
+                Text(
+                    text = confirmText,
+                    style = MiuixTheme.textStyles.button,
+                    fontWeight = FontWeight.Medium,
+                    color = if (confirmEnabled) miuix.onPrimary else miuix.disabledOnPrimaryButton
+                )
             }
         }
     }

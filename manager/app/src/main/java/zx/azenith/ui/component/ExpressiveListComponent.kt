@@ -428,10 +428,20 @@ fun ExpressiveInfoCard(
     ) {
         if (leadingContent != null) {
             Box(
-                modifier = Modifier.padding(end = 16.dp),
+                modifier = Modifier
+                    .padding(end = 12.dp)
+                    .alpha(0.68f)
+                    .graphicsLayer {
+                        scaleX = 0.82f
+                        scaleY = 0.82f
+                    },
                 contentAlignment = Alignment.Center
             ) {
-                leadingContent()
+                CompositionLocalProvider(
+                    LocalContentColor provides MaterialTheme.colorScheme.onSurfaceVariant
+                ) {
+                    leadingContent()
+                }
             }
         }
         
@@ -440,13 +450,18 @@ fun ExpressiveInfoCard(
             Column(
                 modifier = Modifier
                     .weight(1f)
-                    .padding(vertical = 8.dp),
+                    .padding(vertical = 4.dp),
                 verticalArrangement = Arrangement.Center
             ) {
                 CompositionLocalProvider(
                     LocalContentColor provides MaterialTheme.colorScheme.onSurfaceVariant
                 ) {
-                    ProvideTextStyle(value = MaterialTheme.typography.bodyMedium) {
+                    ProvideTextStyle(
+                        value = MaterialTheme.typography.bodySmall.copy(
+                            fontSize = 13.sp,
+                            lineHeight = 18.sp
+                        )
+                    ) {
                         supportingContent()
                     }
                 }
@@ -775,7 +790,7 @@ fun LeadingIcon(
     icon: ImageVector,
     contentDescription: String? = null,
     containerColor: androidx.compose.ui.graphics.Color = Color.Transparent,
-    contentColor: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.onSurface
+    contentColor: androidx.compose.ui.graphics.Color = LocalContentColor.current
 ) {
     Box(
         modifier = Modifier.size(28.dp),

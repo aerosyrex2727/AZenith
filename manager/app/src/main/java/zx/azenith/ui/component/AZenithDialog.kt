@@ -28,6 +28,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
@@ -276,7 +277,8 @@ fun AZenithDialog(
                     else -> Motion.cardExitTo(cardOrigin)
                 }
             ) {
-                val cardShape = azShape(spec.cornerRadius.coerceAtMost(24.dp))
+                val cardShape = azShape(spec.cornerRadius.coerceAtMost(26.dp))
+                val miuix = MiuixTheme.colorScheme
                 val sharedModifier = if (useSharedBounds) {
                     with(sharedScope) {
                         Modifier.sharedBounds(
@@ -298,19 +300,11 @@ fun AZenithDialog(
                         .widthIn(min = spec.minWidth, max = spec.maxWidth)
                         .onGloballyPositioned { cardSize = it.size }
                         .clip(cardShape)
-                        .then(
-                            if (isBlurEnabled && hazeState != null) {
-                                Modifier.hazeBlur(
-                                input = HazeInput.Sources(hazeState),
-                                style = HazeBlurStyle.Material3(
-                                    containerColor = containerColor.copy(alpha = 0.35f)
-                                        .accentTint(ACCENT_TINT_BLUR)
-                                ) { blurRadius(24.dp) }
-                            )
-                            } else Modifier
-                        )
-                        .background(
-                            if (isBlurEnabled) Color.Transparent else containerColor
+                        .background(containerColor)
+                        .border(
+                            width = 0.5.dp,
+                            color = miuix.outline.copy(alpha = 0.16f),
+                            shape = cardShape
                         )
                         // Block pointer input while the dialog is animating out so rapid taps
                         // on the same spot cannot trigger options inside the closing card.

@@ -22,6 +22,7 @@ import zx.azenith.ui.theme.currentPersonalization
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Arrangement
@@ -286,8 +287,12 @@ private fun AZenithSheet(
                 .navigationBarsPadding()
                 .padding(horizontal = 12.dp, vertical = 12.dp)
                 .clip(floatingShape)
-                .background(sheetSurface.base)
-                .sheetSurface(isBlurEnabled, hazeState, sheetSurface)
+                .background(miuix.surfaceContainer)
+                .border(
+                    width = 0.5.dp,
+                    color = miuix.outline.copy(alpha = 0.16f),
+                    shape = floatingShape
+                )
                 .gamepadKeyWatch()
                 .tapHaptic()
         ) {
@@ -321,19 +326,19 @@ private fun AZenithSheet(
                         .fillMaxWidth()
                         .heightIn(max = 460.dp),
                     contentPadding = PaddingValues(
-                        start = 16.dp,
-                        end = 16.dp,
+                        start = 12.dp,
+                        end = 12.dp,
                         top = 0.dp,
                         bottom = 12.dp,
                     ),
-                    verticalArrangement = Arrangement.spacedBy(0.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
                     itemsIndexed(items) { index, sheetItem ->
                         SheetRow(
                             item = sheetItem,
                             style = style,
-                            groupFill = sheetSurface.group,
-                            paintsGroupFill = true,
+                            groupFill = Color.Transparent,
+                            paintsGroupFill = false,
                             first = index == 0,
                             last = index == items.lastIndex,
                             onClick = {
@@ -482,37 +487,44 @@ private fun SheetRow(
     onClick: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
+    val miuix = MiuixTheme.colorScheme
     val selectable = style.isSelectable
     val selected = item.selected && selectable
+    val itemShape = azShape(14.dp)
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(rowShape(first && paintsGroupFill, last && paintsGroupFill))
+            .clip(itemShape)
             .background(
                 when {
-                    selected -> scheme.secondaryContainer
+                    selected -> miuix.primary.copy(alpha = 0.14f)
                     paintsGroupFill -> groupFill
                     else -> Color.Transparent
                 }
             )
-            .gamepadFocusOutline(shape = rowShape(first && paintsGroupFill, last && paintsGroupFill), onActivate = onClick)
+            .gamepadFocusOutline(shape = itemShape, onActivate = onClick)
             .clickable(enabled = item.enabled, onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (item.icon != null) {
-            SmallLeadingIcon(icon = item.icon)
-            Spacer(modifier = Modifier.width(16.dp))
+            Icon(
+                imageVector = item.icon,
+                contentDescription = null,
+                tint = if (selected) miuix.primary else scheme.onSurfaceVariant,
+                modifier = Modifier.size(20.dp)
+            )
+            Spacer(modifier = Modifier.width(14.dp))
         }
 
         Column(modifier = Modifier.weight(1f)) {
             val labelStyle = MaterialTheme.typography.bodyLarge.copy(
-                fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
             )
             val labelColor = when {
                 !item.enabled -> scheme.onSurfaceVariant
-                selected -> scheme.onSecondaryContainer
+                selected -> miuix.primary
                 else -> scheme.onSurface
             }
             if (item.animateLabel) {
@@ -537,13 +549,17 @@ private fun SheetRow(
             }
         }
 
-        // The trailing affordance is drawn only where the style calls for one, so
-        // an action list carries no column of dead controls.
+        // Clean HyperOS trailing indicator: crisp checkmark for single-select,
+        // Miuix checkbox for multi-select, thin chevron for action items.
         when (style) {
-            SheetRowStyle.SingleSelect -> MiuixRadioButton(
-                selected = selected,
-                onClick = null,
-            )
+            SheetRowStyle.SingleSelect -> if (selected) {
+                Icon(
+                    imageVector = Icons.Filled.Check,
+                    contentDescription = null,
+                    tint = miuix.primary,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
             SheetRowStyle.MultiSelect -> MiuixCheckbox(
                 state = ToggleableState(item.selected),
                 onClick = null,
@@ -552,7 +568,7 @@ private fun SheetRow(
                 Icon(
                     imageVector = Icons.Filled.Check,
                     contentDescription = null,
-                    tint = scheme.primary,
+                    tint = miuix.primary,
                     modifier = Modifier.size(20.dp),
                 )
             } else {
