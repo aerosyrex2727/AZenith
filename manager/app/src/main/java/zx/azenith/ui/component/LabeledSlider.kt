@@ -41,6 +41,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import zx.azenith.R
 import kotlin.math.abs
 import kotlin.math.round
@@ -84,7 +85,6 @@ internal fun LabeledSlider(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            SmallLeadingIcon(icon = icon)
             Text(
                 label,
                 style = MaterialTheme.typography.bodyLarge,
@@ -96,7 +96,7 @@ internal fun LabeledSlider(
                     fontWeight = FontWeight.SemiBold,
                     fontFeatureSettings = "tnum"
                 ),
-                color = MaterialTheme.colorScheme.primary
+                color = MiuixTheme.colorScheme.onSurfaceVariantActions
             )
             // Same restore affordance the gradient and banner-corner sliders use,
             // so a slider that has been dragged knows its way back.
@@ -125,7 +125,7 @@ internal fun LabeledSlider(
                         Icons.Filled.Restore,
                         contentDescription = stringResource(R.string.reset),
                         modifier = Modifier.size(18.dp),
-                        tint = MaterialTheme.colorScheme.primary
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }

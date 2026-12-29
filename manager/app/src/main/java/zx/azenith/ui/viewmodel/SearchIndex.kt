@@ -714,14 +714,6 @@ object SearchIndex {
             target = SearchTarget.Route("color_palette")
         ),
         SearchEntry(
-            id = "pers.accent_intensity",
-            titleRes = R.string.pers_accent_intensity,
-            icon = Icons.Filled.Tune,
-            group = SearchGroup.Personalization,
-            target = SearchTarget.Route("color_palette"),
-            keywordsRes = listOf(R.string.pers_accent_neutral, R.string.pers_accent_balanced, R.string.pers_accent_bright, R.string.pers_accent_vibrant)
-        ),
-        SearchEntry(
             id = "pers.roundness",
             titleRes = R.string.pers_roundness,
             icon = Icons.Filled.RoundedCorner,
