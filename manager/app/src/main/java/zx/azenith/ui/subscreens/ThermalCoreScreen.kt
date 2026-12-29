@@ -804,7 +804,7 @@ private fun ThermalHeroPulseCard(snapshot: ThermalLiveSnapshot) {
 
     Surface(
         color = cardContainer,
-        shape = azShape(26.dp),
+        shape = azShape(16.dp),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(

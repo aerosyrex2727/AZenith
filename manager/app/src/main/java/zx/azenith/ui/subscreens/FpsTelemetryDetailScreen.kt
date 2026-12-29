@@ -809,12 +809,12 @@ private fun TelemetryCollapsibleSection(
             Text(
                 text = title,
                 style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Icon(
                 imageVector = Icons.Rounded.KeyboardArrowDown,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier
                     .size(20.dp)
                     .rotate(chevronRotation)
@@ -1154,7 +1154,7 @@ private fun TelemetryTimelineCard(
     }
 
     Surface(
-        shape = azShape(26.dp),
+        shape = azShape(16.dp),
         color = colorScheme.surfaceContainerLow,
         modifier = Modifier.fillMaxWidth()
     ) {

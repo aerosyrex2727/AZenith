@@ -995,7 +995,7 @@ private fun LazyListScope.bypassDiagnosticsItems(
             BypassCheckTitle(text = stringResource(R.string.section_diagnostics))
 
             Surface(
-                shape = azShape(26.dp),
+                shape = azShape(16.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerLow,
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -1193,7 +1193,7 @@ internal fun BypassTelemetryCard(
     fillHeight: Boolean,
     onOpenRawLogs: () -> Unit,
     modifier: Modifier = Modifier,
-    cardShape: androidx.compose.ui.graphics.Shape = azShape(26.dp),
+    cardShape: androidx.compose.ui.graphics.Shape = azShape(16.dp),
     containerColor: Color = MaterialTheme.colorScheme.surfaceContainerLow
 ) {
     val colorScheme = MaterialTheme.colorScheme

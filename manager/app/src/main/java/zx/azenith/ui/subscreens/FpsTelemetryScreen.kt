@@ -32,6 +32,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.LocalOverscrollFactory
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -82,9 +83,8 @@ import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TopAppBarScrollBehavior
-import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
-import androidx.compose.material3.pulltorefresh.pullToRefresh
-import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
+import top.yukonga.miuix.kmp.basic.PullToRefresh as MiuixPullToRefresh
+import top.yukonga.miuix.kmp.basic.rememberPullToRefreshState as rememberMiuixPullToRefreshState
 import androidx.compose.material3.rememberTopAppBarState
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.ScrollBehavior as MiuixBarScrollBehavior
@@ -93,6 +93,7 @@ import top.yukonga.miuix.kmp.basic.rememberTopAppBarState as rememberMiuixTopApp
 import zx.azenith.ui.component.MiuixArrowBack
 import zx.azenith.ui.component.MiuixArrowRight
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -166,7 +167,7 @@ fun FpsTelemetryScreen(
     val focusRequester = remember { FocusRequester() }
     val scrollBehavior = MiuixScrollBehavior(rememberMiuixTopAppBarState())
     val listState = rememberLazyListState()
-    val pullToRefreshState = rememberPullToRefreshState()
+    val pullToRefreshState = rememberMiuixPullToRefreshState()
 
     var isSearchMode by remember { mutableStateOf(false) }
     var showSortSheet by rememberSaveable { mutableStateOf(false) }
@@ -259,7 +260,6 @@ fun FpsTelemetryScreen(
 
     Box(modifier = Modifier.fillMaxSize()) {
         Scaffold(
-            modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
             topBar = {
                 FpsTelemetryTopAppBar(
                     scrollBehavior = scrollBehavior,
@@ -278,16 +278,18 @@ fun FpsTelemetryScreen(
             contentColor = ScaffoldContentColor(),
             containerColor = ScaffoldContainerColor(MaterialTheme.colorScheme.surface)
         ) { innerPadding ->
-            Box(
+            MiuixPullToRefresh(
+                isRefreshing = viewModel.isRefreshing,
+                onRefresh = { viewModel.loadSessions(context, isRefresh = true) },
                 modifier = Modifier
                     .fillMaxSize()
-                    .hazePageSource()
-                    .pullToRefresh(
-                        state = pullToRefreshState,
-                        isRefreshing = viewModel.isRefreshing,
-                        onRefresh = { viewModel.loadSessions(context, isRefresh = true) }
-                    )
+                    .hazePageSource(),
+                pullToRefreshState = pullToRefreshState,
+                contentPadding = PaddingValues(top = innerPadding.calculateTopPadding()),
+                topAppBarScrollBehavior = scrollBehavior,
             ) {
+                CompositionLocalProvider(LocalOverscrollFactory provides null) {
+                    Box(modifier = Modifier.fillMaxSize()) {
                 val navBottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
                 val contentPadding = PaddingValues(
                     top = innerPadding.calculateTopPadding() + 8.dp,
@@ -344,7 +346,7 @@ fun FpsTelemetryScreen(
                                     Box(
                                         modifier = Modifier
                                             .size(80.dp)
-                                            .clip(azShape(26.dp))
+                                            .clip(azShape(16.dp))
                                             .background(MaterialTheme.colorScheme.surfaceContainerHigh),
                                         contentAlignment = Alignment.Center
                                     ) {
@@ -419,14 +421,8 @@ fun FpsTelemetryScreen(
                         }
                     }
                 }
-
-                PullToRefreshDefaults.LoadingIndicator(
-                    state = pullToRefreshState,
-                    isRefreshing = viewModel.isRefreshing,
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .padding(top = innerPadding.calculateTopPadding())
-                )
+                    }
+                }
             }
         }
 
@@ -587,8 +583,8 @@ private fun TelemetryPackageSectionHeader(
         Text(
             text = appLabel,
             style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.primary,
+            fontWeight = FontWeight.Medium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f)

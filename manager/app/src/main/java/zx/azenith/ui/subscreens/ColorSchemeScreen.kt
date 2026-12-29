@@ -446,7 +446,7 @@ private fun LazyListScope.illustrationItem(
                     if (illustrationHeight != null) Modifier.height(illustrationHeight)
                     else Modifier.fillParentMaxHeight(0.82f)
                 ),
-            shape = azShape(26.dp),
+            shape = azShape(16.dp),
             color = colorScheme.surfaceContainerLow
         ) {
             Box(modifier = Modifier.fillMaxSize()) {
