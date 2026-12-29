@@ -1114,8 +1114,7 @@ private fun LazyListScope.bypassNodesItems(
                 content = listOf {
                     ExpressiveListItem(
                         headlineContent = { Text(stringResource(R.string.str_no_compatible_nodes)) },
-                        supportingContent = { Text(stringResource(R.string.str_run_diagnostics_above_or_check)) },
-                        leadingContent = { LeadingIcon(icon = Icons.Rounded.SearchOff) }
+                        supportingContent = { Text(stringResource(R.string.str_run_diagnostics_above_or_check)) }
                     )
                 }
             )
@@ -1154,13 +1153,6 @@ private fun LazyListScope.bypassNodesItems(
                                 )
                             },
                             supportingContent = { Text(pathNode.second) },
-                            leadingContent = {
-                                LeadingIcon(
-                                    icon = Icons.Rounded.FolderOpen,
-                                    containerColor = if (isSelected) colorScheme.primary.copy(alpha = 0.15f) else colorScheme.surfaceVariant,
-                                    contentColor = if (isSelected) colorScheme.primary else colorScheme.onSurfaceVariant
-                                )
-                            },
                             trailingContent = {
                                 AnimatedVisibility(
                                     visible = isSelected,

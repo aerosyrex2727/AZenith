@@ -203,7 +203,6 @@ fun LicensesScreen(navController: NavController) {
                         onClick = { navController.navigate("librariesscreen") },
                         headlineContent = { Text(stringResource(R.string.str_libraries_used)) },
                         supportingContent = { Text(stringResource(R.string.str_libraries_hint)) },
-                        leadingContent = { LeadingIcon(icon = Icons.AutoMirrored.Rounded.LibraryBooks) },
                         trailingContent = { MiuixArrowRight() }
                     )
                 }

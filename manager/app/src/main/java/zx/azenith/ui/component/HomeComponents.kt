@@ -954,7 +954,6 @@ fun InfoTile(
         when {
             target == InfoTileTone.Good -> granted.label
             target == InfoTileTone.Bad -> colorScheme.error
-            highlight -> colorScheme.primary
             else -> colorScheme.onSurface
         }
     }
@@ -963,7 +962,6 @@ fun InfoTile(
         when {
             target == InfoTileTone.Good -> granted.label
             target == InfoTileTone.Bad -> colorScheme.error
-            highlight -> colorScheme.primary
             else -> colorScheme.onSurfaceVariant
         }
     }

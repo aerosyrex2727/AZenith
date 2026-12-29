@@ -92,7 +92,7 @@ import zx.azenith.R
 import zx.azenith.ui.component.ExpressiveList
 import zx.azenith.ui.component.ExpressiveListItem
 import zx.azenith.ui.component.JumpRow
-import zx.azenith.ui.component.LeadingIcon
+import zx.azenith.ui.component.MiuixArrowRight
 import zx.azenith.ui.component.SearchJump
 import zx.azenith.ui.component.ScaffoldContainerColor
 import zx.azenith.ui.component.ScaffoldContentColor
@@ -409,7 +409,7 @@ private fun SearchResultRow(entry: SearchEntry, onOpen: () -> Unit) {
     // plain `let` or `if`.
     val chevron: (@Composable () -> Unit)? =
         if (entry.target is SearchTarget.Route || entry.target is SearchTarget.Nested) {
-            { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) }
+            { MiuixArrowRight() }
         } else null
     val summary: (@Composable () -> Unit)? =
         entry.summaryRes?.let { res -> { Text(stringResource(res)) } }
@@ -418,7 +418,6 @@ private fun SearchResultRow(entry: SearchEntry, onOpen: () -> Unit) {
         onClick = onOpen,
         headlineContent = { Text(stringResource(entry.titleRes)) },
         supportingContent = summary,
-        leadingContent = { LeadingIcon(icon = entry.icon) },
         trailingContent = chevron
     )
 }

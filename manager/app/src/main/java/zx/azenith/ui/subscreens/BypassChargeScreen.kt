@@ -374,7 +374,6 @@ private fun LazyListScope.bypassOptionItems(
                         onClick = onOpenCheck,
                         headlineContent = { Text(stringResource(R.string.CompatibilityCheck)) },
                         supportingContent = { Text(stringResource(R.string.CompatibilityCheck_desc)) },
-                        leadingContent = { LeadingIcon(icon = Icons.Filled.CheckCircle) },
                         trailingContent = { MiuixArrowRight() }
                     )
                 }

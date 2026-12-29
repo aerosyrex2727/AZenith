@@ -253,7 +253,6 @@ fun AboutScreen(navController: NavController) {
                                     onClick = { navController.navigate("licensescreen") },
                                     headlineContent = { Text(stringResource(R.string.str_licenses)) },
                                     supportingContent = { Text(stringResource(R.string.str_apache_license_2)) },
-                                    leadingContent = { LeadingIcon(icon = Icons.Rounded.Gavel) },
                                     trailingContent = { MiuixArrowRight() }
                                 )
                             }
@@ -264,7 +263,6 @@ fun AboutScreen(navController: NavController) {
                                     onClick = { navController.navigate("librariesscreen") },
                                     headlineContent = { Text(stringResource(R.string.str_libraries_used)) },
                                     supportingContent = { Text(stringResource(R.string.str_libraries_hint)) },
-                                    leadingContent = { LeadingIcon(icon = Icons.AutoMirrored.Rounded.LibraryBooks) },
                                     trailingContent = { MiuixArrowRight() }
                                 )
                             }
@@ -275,7 +273,6 @@ fun AboutScreen(navController: NavController) {
                                     onClick = { openLink("https://github.com/Liliya2727/AZenith") },
                                     headlineContent = { Text(stringResource(R.string.str_source_code)) },
                                     supportingContent = { Text(stringResource(R.string.str_view_the_source_code_on_github)) },
-                                    leadingContent = { LeadingIcon(icon = Icons.Rounded.Code) },
                                     trailingContent = { MiuixArrowRight() }
                                 )
                             }

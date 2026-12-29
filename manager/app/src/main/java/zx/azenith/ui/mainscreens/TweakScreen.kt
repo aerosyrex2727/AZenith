@@ -1165,10 +1165,6 @@ fun FreqLimitSliderItem(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.weight(1f)
             ) {
-                if (icon != null) {
-                    LeadingIcon(icon = icon, contentDescription = stringResource(R.string.freq_offset))
-                    Spacer(modifier = Modifier.width(16.dp))
-                }
                 Text(
                     text = stringResource(R.string.freq_offset),
                     style = MaterialTheme.typography.titleMedium,
@@ -1235,26 +1231,11 @@ fun ExpressiveTile(
         label = "ExpressiveTileAlpha"
     )
 
-    val highlightTransition = updateTransition(
-        targetState = highlight,
-        label = "ExpressiveTileHighlight"
-    )
-
     val cardBgColor = colorScheme.surfaceContainerLow
 
-    val iconColor by highlightTransition.animateColor(
-        transitionSpec = { motionScheme.defaultEffectsSpec() },
-        label = "iconColorAnim"
-    ) { isHighlighted ->
-        if (isHighlighted) colorScheme.primary else colorScheme.onSurface
-    }
+    val iconColor = colorScheme.onSurface
 
-    val valueColor by highlightTransition.animateColor(
-        transitionSpec = { motionScheme.defaultEffectsSpec() },
-        label = "valueColorAnim"
-    ) { isHighlighted ->
-        if (isHighlighted) colorScheme.primary else colorScheme.onSurfaceVariant
-    }
+    val valueColor = colorScheme.onSurfaceVariant
 
     Surface(
         modifier = modifier

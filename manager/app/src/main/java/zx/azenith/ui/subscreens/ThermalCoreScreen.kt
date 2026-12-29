@@ -1280,7 +1280,6 @@ private fun ThermalDiagnosticsSection(
         ExpressiveList(
             content = listOf {
                 ExpressiveListItem(
-                    leadingContent = { LeadingIcon(icon = Icons.Rounded.Tune) },
                     headlineContent = { Text(stringResource(R.string.thermalcore_section_ai)) },
                     supportingContent = { Text(stringResource(R.string.thermalcore_section_ai_summary)) },
                     trailingContent = {
@@ -1316,7 +1315,6 @@ private fun ThermalDiagnosticsSection(
                     content = listOf(
                         {
                             ExpressiveListItem(
-                                leadingContent = { LeadingIcon(icon = Icons.Rounded.Analytics) },
                                 headlineContent = { Text(stringResource(R.string.thermalcore_run_replay)) },
                                 supportingContent = {
                                     Text(
@@ -1332,7 +1330,6 @@ private fun ThermalDiagnosticsSection(
                         },
                         {
                             ExpressiveListItem(
-                                leadingContent = { LeadingIcon(icon = Icons.Rounded.FileDownload) },
                                 headlineContent = { Text(stringResource(R.string.thermalcore_export_log)) },
                                 supportingContent = { Text(stringResource(R.string.thermalcore_export_log_desc)) },
                                 onClick = onExportLog
@@ -1340,7 +1337,6 @@ private fun ThermalDiagnosticsSection(
                         },
                         {
                             ExpressiveListItem(
-                                leadingContent = { LeadingIcon(icon = Icons.Rounded.RestartAlt) },
                                 headlineContent = { Text(stringResource(R.string.thermalcore_reset_learning)) },
                                 supportingContent = { Text(stringResource(R.string.thermalcore_reset_learning_desc)) },
                                 onClick = { onRequestReset(ThermalResetTarget.Learning) }
@@ -1348,7 +1344,6 @@ private fun ThermalDiagnosticsSection(
                         },
                         {
                             ExpressiveListItem(
-                                leadingContent = { LeadingIcon(icon = Icons.Rounded.DeleteSweep) },
                                 headlineContent = { Text(stringResource(R.string.thermalcore_reset_bandit)) },
                                 supportingContent = { Text(stringResource(R.string.thermalcore_reset_bandit_desc)) },
                                 onClick = { onRequestReset(ThermalResetTarget.Bandit) }

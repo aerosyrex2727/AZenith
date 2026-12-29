@@ -675,7 +675,7 @@ private fun SharedProfileTile(
             exit = fadeOut(animationSpec = tween(FixedMotion.fixedTweenDurationMs(context, 120))),
             modifier = Modifier.fillMaxSize()
         ) {
-            val tileShape = azShape(26.dp)
+            val tileShape = azShape(16.dp)
             val sharedTileModifier = if (sharedScope != null) {
                 with(sharedScope) {
                     Modifier.sharedBounds(
@@ -874,7 +874,7 @@ private fun RebootRequiredBanner(
     val density = LocalDensity.current
     val colorScheme = MaterialTheme.colorScheme
     val sharedScope = LocalSharedTransitionScope.current
-    val cardShape = currentPersonalization().widgetCorner(26.dp)
+    val cardShape = currentPersonalization().widgetCorner(16.dp)
     var slotHeightPx by remember { mutableIntStateOf(0) }
     var displayedDirtyCount by remember { mutableIntStateOf(dirtyCount) }
     if (dirtyCount > 0) displayedDirtyCount = dirtyCount

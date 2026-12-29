@@ -25,6 +25,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.LocalOverscrollFactory
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -42,9 +43,8 @@ import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TopAppBarScrollBehavior
-import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
-import androidx.compose.material3.pulltorefresh.pullToRefresh
-import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
+import top.yukonga.miuix.kmp.basic.PullToRefresh as MiuixPullToRefresh
+import top.yukonga.miuix.kmp.basic.rememberPullToRefreshState as rememberMiuixPullToRefreshState
 
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -106,7 +106,7 @@ fun ApplistScreen(navController: NavController) {
     }
     val scrollBehavior = MiuixScrollBehavior(topAppBarState)
     
-    val pullToRefreshState = rememberPullToRefreshState()
+    val pullToRefreshState = rememberMiuixPullToRefreshState()
 
     LaunchedEffect(Unit) {
         if (ApplistViewmodel.apps.isEmpty()) {
@@ -222,32 +222,30 @@ fun ApplistScreen(navController: NavController) {
             )
         }
     ) { innerPadding ->
-        Box(
+        val appsToDisplay = viewModel.filteredApps
+        val navBottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+        val listContentPadding = PaddingValues(
+            top = innerPadding.calculateTopPadding() + 16.dp,
+            start = 16.dp + safeAreaStartInset(),
+            end = 16.dp + navBarEndClearance(),
+            bottom = navBarBottomClearance(navBottomPadding)
+        )
+
+        MiuixPullToRefresh(
+            isRefreshing = viewModel.isRefreshing,
+            onRefresh = {
+                AppIconCache.clear()
+                viewModel.loadApps(context, forceRefresh = true)
+            },
             modifier = Modifier
                 .fillMaxSize()
-                .hazePageSource()
-                .pullToRefresh(
-                    state = pullToRefreshState,
-                    isRefreshing = viewModel.isRefreshing,
-                    onRefresh = { 
-                        AppIconCache.clear()
-                        viewModel.loadApps(context, forceRefresh = true) 
-                    }
-                )
-                .then(
-                    if (!isLandscapeNav() || isSearchMode) Modifier.nestedScroll(scrollBehavior.nestedScrollConnection)
-                    else Modifier
-                )
+                .hazePageSource(),
+            pullToRefreshState = pullToRefreshState,
+            contentPadding = PaddingValues(top = innerPadding.calculateTopPadding()),
+            topAppBarScrollBehavior = if (!isLandscapeNav() || isSearchMode) scrollBehavior else null,
         ) {
-            val appsToDisplay = viewModel.filteredApps
-
-            val navBottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-            val listContentPadding = PaddingValues(
-                top = innerPadding.calculateTopPadding() + 16.dp,
-                start = 16.dp + safeAreaStartInset(),
-                end = 16.dp + navBarEndClearance(),
-                bottom = navBarBottomClearance(navBottomPadding)
-            )
+            CompositionLocalProvider(LocalOverscrollFactory provides null) {
+                Box(modifier = Modifier.fillMaxSize()) {
 
                 AnimatedVisibility(
                     visible = appsToDisplay.isEmpty() && !viewModel.isRefreshing,
@@ -362,14 +360,8 @@ fun ApplistScreen(navController: NavController) {
                 }
             )
                 }
-
-            PullToRefreshDefaults.LoadingIndicator(
-                state = pullToRefreshState,
-                isRefreshing = viewModel.isRefreshing,
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .padding(top = innerPadding.calculateTopPadding())
-            )
+                }
+            }
         }
     }
 

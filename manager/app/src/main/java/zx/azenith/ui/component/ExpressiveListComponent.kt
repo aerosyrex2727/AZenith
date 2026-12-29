@@ -506,16 +506,7 @@ fun ExpressiveSwitchItem(
             onValueChange = handleCheckedChange
         ),
         headlineContent = { Text(title) },
-        leadingContent = icon?.let {
-            {
-                LeadingIcon(
-                    icon = it,
-                    contentDescription = title,
-                    contentColor = if (enabled) MaterialTheme.colorScheme.onSurface
-                    else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
-                )
-            }
-        },
+        leadingContent = null,
         trailingContent = {
             MiuixSwitch(
                 checked = checked,
@@ -594,7 +585,7 @@ fun ExpressiveDropdownItem(
         focusKey = focusKey,
         focusIndex = focusIndex,
         onClick = if (enabled) openMenu else null,
-        leadingContent = icon?.let { { LeadingIcon(icon = it, contentDescription = title) } },
+        leadingContent = null,
         headlineContent = { Text(text = title) },
         supportingContent = {
             val valueColor = if (enabled) {
@@ -951,10 +942,6 @@ fun ExpressiveSliderItem(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                if (icon != null) {
-                    LeadingIcon(icon = icon, contentDescription = title)
-                    Spacer(modifier = Modifier.width(16.dp))
-                }
                 Text(
                     text = title,
                     style = MaterialTheme.typography.titleMedium,
