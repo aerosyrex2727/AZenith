@@ -67,6 +67,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.material3.rememberTopAppBarState
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.runtime.*
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -1172,18 +1173,11 @@ fun FreqLimitSliderItem(
                 )
             }
             
-            Surface(
-                color = if (sliderValue.roundToInt() == 0) colorScheme.surfaceVariant else colorScheme.primaryContainer,
-                shape = azShape(12.dp)
-            ) {
-                Text(
-                    text = if (sliderValue.roundToInt() == 0) stringResource(R.string.disabled) else labels[sliderValue.roundToInt()],
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = if (sliderValue.roundToInt() == 0) colorScheme.onSurfaceVariant else colorScheme.onPrimaryContainer
-                )
-            }
+            Text(
+                text = if (sliderValue.roundToInt() == 0) stringResource(R.string.disabled) else labels[sliderValue.roundToInt()],
+                style = MaterialTheme.typography.bodyMedium,
+                color = MiuixTheme.colorScheme.onSurfaceVariantActions
+            )
         }
         
         Spacer(modifier = Modifier.height(4.dp))
@@ -1199,8 +1193,8 @@ fun FreqLimitSliderItem(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Text(stringResource(R.string.disabled), style = MaterialTheme.typography.labelSmall, color = colorScheme.outline)
-            Text(stringResource(R.string.str_40), style = MaterialTheme.typography.labelSmall, color = colorScheme.outline)
+            Text(stringResource(R.string.disabled), style = MaterialTheme.typography.labelSmall, color = colorScheme.onSurfaceVariant)
+            Text(stringResource(R.string.str_40), style = MaterialTheme.typography.labelSmall, color = colorScheme.onSurfaceVariant)
         }
     }
 }

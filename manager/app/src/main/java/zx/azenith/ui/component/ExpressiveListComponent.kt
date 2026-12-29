@@ -109,6 +109,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.draw.alpha
@@ -587,35 +588,24 @@ fun ExpressiveDropdownItem(
         onClick = if (enabled) openMenu else null,
         leadingContent = null,
         headlineContent = { Text(text = title) },
-        supportingContent = {
-            val valueColor = if (enabled) {
-                MaterialTheme.colorScheme.primary
-            } else {
-                MaterialTheme.colorScheme.onSurfaceVariant
-            }
-            Column {
-                if (summary != null) {
-                    Text(summary)
-                }
-                Surface(
-                    color = valueColor.copy(alpha = 0.1f),
-                    shape = azShape(14.dp),
-                    modifier = if (summary != null) Modifier.padding(top = 4.dp) else Modifier
-                ) {
+        supportingContent = summary?.let { { Text(it) } },
+        trailingContent = {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                if (selectedLabel.isNotEmpty()) {
                     BlurCrossfadeText(
                         text = selectedLabel,
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp),
-                        color = valueColor,
-                        style = MaterialTheme.typography.bodySmall.copy(
-                            fontSize = 9.sp,
-                            fontWeight = FontWeight.ExtraBold
-                        )
+                        modifier = Modifier.widthIn(max = 128.dp),
+                        color = MiuixTheme.colorScheme.onSurfaceVariantActions,
+                        style = MaterialTheme.typography.bodyMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
+                MiuixArrowRight()
             }
-        },
-        trailingContent = {
-            MiuixArrowRight()
         },
         enabled = enabled
     )
@@ -949,18 +939,11 @@ fun ExpressiveSliderItem(
                 )
             }
 
-            Surface(
-                color = colorScheme.primaryContainer,
-                shape = azShape(12.dp)
-            ) {
-                Text(
-                    text = badgeText,
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = colorScheme.onPrimaryContainer
-                )
-            }
+            Text(
+                text = badgeText,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MiuixTheme.colorScheme.onSurfaceVariantActions
+            )
         }
         
         Spacer(modifier = Modifier.height(4.dp))

@@ -51,9 +51,6 @@ import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TopAppBarScrollBehavior
-import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
-import androidx.compose.material3.pulltorefresh.pullToRefresh
-import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.material3.rememberTopAppBarState
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.ScrollBehavior as MiuixBarScrollBehavior
@@ -805,7 +802,7 @@ fun AppHeader(
         Text(
             text = packageName ?: stringResource(R.string.unknown_package),
             style = MaterialTheme.typography.bodyMedium,
-            color = colorScheme.primary,
+            color = colorScheme.onSurfaceVariant,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(top = 4.dp)
@@ -817,14 +814,14 @@ fun AppHeader(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Surface(
-                color = colorScheme.secondaryContainer,
+                color = colorScheme.surfaceContainerHigh,
                 shape = CircleShape
             ) {
                 Text(
                     text = stringResource(R.string.str_v_appdetails_third, appDetails.third),
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
                     style = MaterialTheme.typography.labelMedium,
-                    color = colorScheme.onSecondaryContainer
+                    color = colorScheme.onSurfaceVariant
                 )
             }
 
