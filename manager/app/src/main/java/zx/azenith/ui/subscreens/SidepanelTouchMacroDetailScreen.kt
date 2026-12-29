@@ -210,13 +210,6 @@ fun SidepanelTouchMacroDetailScreen(
                                     renameDraft = current.name
                                     showRenameDialog = true
                                 },
-                                leadingContent = {
-                                    LeadingIcon(
-                                        icon = Icons.Rounded.Edit,
-                                        contentDescription = stringResource(R.string.cd_rename),
-                                        contentColor = MaterialTheme.colorScheme.primary
-                                    )
-                                },
                                 headlineContent = { Text(stringResource(R.string.touchmacro_rename_title)) },
                                 supportingContent = {
                                     Text(
@@ -366,13 +359,6 @@ fun SidepanelTouchMacroDetailScreen(
                         {
                             ExpressiveListItem(
                                 onClick = { showExportSheet = true },
-                                leadingContent = {
-                                    LeadingIcon(
-                                        icon = Icons.Rounded.Share,
-                                        contentDescription = stringResource(R.string.cd_export_macro),
-                                        contentColor = MaterialTheme.colorScheme.primary
-                                    )
-                                },
                                 headlineContent = { Text(stringResource(R.string.touchmacro_export_title)) },
                                 supportingContent = { Text(stringResource(R.string.touchmacro_export_desc)) },
                                 trailingContent = {
@@ -383,13 +369,6 @@ fun SidepanelTouchMacroDetailScreen(
                         {
                             ExpressiveListItem(
                                 onClick = { showDeleteDialog = true },
-                                leadingContent = {
-                                    LeadingIcon(
-                                        icon = Icons.Rounded.Delete,
-                                        contentDescription = stringResource(R.string.touchmacro_delete_title),
-                                        contentColor = MaterialTheme.colorScheme.error
-                                    )
-                                },
                                 headlineContent = {
                                     Text(
                                         text = stringResource(R.string.touchmacro_delete_title),

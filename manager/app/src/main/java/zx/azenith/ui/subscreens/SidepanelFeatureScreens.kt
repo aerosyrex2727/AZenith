@@ -551,13 +551,6 @@ fun SidepanelLiveMonitorScreen(navController: NavController) {
                             ExpressiveListItem(
                                 onClick = { showResetDialog = true },
                                 enabled = lm.enabled,
-                                leadingContent = {
-                                    LeadingIcon(
-                                        icon = Icons.Rounded.RestartAlt,
-                                        contentDescription = stringResource(R.string.livemonitor_reset_title),
-                                        contentColor = if (lm.enabled) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                },
                                 headlineContent = {
                                     Text(
                                         text = stringResource(R.string.livemonitor_reset_title),
@@ -1038,13 +1031,6 @@ fun SidepanelTouchMacrosScreen(navController: NavController) {
                         {
                             ExpressiveListItem(
                                 onClick = { importLauncher.launch(arrayOf("application/json", "*/*")) },
-                                leadingContent = {
-                                    LeadingIcon(
-                                        icon = Icons.Rounded.FileUpload,
-                                        contentDescription = stringResource(R.string.cd_import_touch_macro),
-                                        contentColor = MaterialTheme.colorScheme.primary
-                                    )
-                                },
                                 headlineContent = { Text(stringResource(R.string.touchmacro_import_title)) },
                                 supportingContent = { Text(stringResource(R.string.touchmacro_import_desc)) },
                                 trailingContent = {

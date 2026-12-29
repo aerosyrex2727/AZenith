@@ -481,11 +481,6 @@ private fun SidepanelCustomizeSection(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier.graphicsLayer { alpha = customizeHeaderAlpha }
                     ) {
-                        LeadingIcon(
-                            icon = Icons.Rounded.SwapHoriz,
-                            contentDescription = stringResource(R.string.sidepanel_edge_position)
-                        )
-                        Spacer(modifier = Modifier.width(16.dp))
                         Text(
                             text = stringResource(R.string.sidepanel_edge_position),
                             style = MaterialTheme.typography.titleMedium,
@@ -515,11 +510,6 @@ private fun SidepanelCustomizeSection(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier.graphicsLayer { alpha = customizeHeaderAlpha }
                     ) {
-                        LeadingIcon(
-                            icon = Icons.Rounded.Height,
-                            contentDescription = stringResource(R.string.sidepanel_edge_length)
-                        )
-                        Spacer(modifier = Modifier.width(16.dp))
                         Text(
                             text = stringResource(R.string.sidepanel_edge_length),
                             style = MaterialTheme.typography.titleMedium,
@@ -550,12 +540,6 @@ private fun SidepanelCustomizeSection(
                     onClick = onOpenWidgets,
                     enabled = sidepanelOn,
                     focusKey = "sidepanel.widgets",
-                    leadingContent = {
-                        LeadingIcon(
-                            icon = Icons.Rounded.Widgets,
-                            contentDescription = stringResource(R.string.sidepanel_widgets_banner_title)
-                        )
-                    },
                     headlineContent = { Text(stringResource(R.string.sidepanel_widgets_banner_title)) },
                     supportingContent = {
                         BlurCrossfadeText(

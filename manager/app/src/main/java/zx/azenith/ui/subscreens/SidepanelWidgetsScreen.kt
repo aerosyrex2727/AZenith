@@ -407,12 +407,6 @@ fun SidepanelWidgetsScreen(navController: NavController) {
                                         PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)
                                     )
                                 },
-                                leadingContent = {
-                                    LeadingIcon(
-                                        icon = Icons.Rounded.PhotoLibrary,
-                                        contentDescription = stringResource(R.string.sidepanel_choose_custom_banner)
-                                    )
-                                },
                                 headlineContent = { Text(stringResource(R.string.sidepanel_choose_custom_banner)) },
                                 supportingContent = {
                                     Text(
@@ -431,12 +425,6 @@ fun SidepanelWidgetsScreen(navController: NavController) {
                                         scope.launch {
                                             snackbarHostState.showSnackbar(context.getString(R.string.sidepanel_banner_reset_toast))
                                         }
-                                    },
-                                    leadingContent = {
-                                        LeadingIcon(
-                                            icon = Icons.Rounded.RestartAlt,
-                                            contentDescription = stringResource(R.string.sidepanel_reset_banner)
-                                        )
                                     },
                                     headlineContent = { Text(stringResource(R.string.sidepanel_reset_banner_title)) },
                                     supportingContent = { Text(stringResource(R.string.sidepanel_reset_banner_desc)) }
@@ -950,12 +938,6 @@ fun SidepanelWidgetsScreen(navController: NavController) {
                     content = listOf {
                         ExpressiveListItem(
                             onClick = { showResetDialog = true },
-                            leadingContent = {
-                                LeadingIcon(
-                                    icon = Icons.Rounded.RestartAlt,
-                                    contentDescription = stringResource(R.string.sidepanel_reset_widget_order)
-                                )
-                            },
                             headlineContent = { Text(stringResource(R.string.sidepanel_reset_widget_order)) },
                             supportingContent = {
                                 Text(stringResource(R.string.sidepanel_reset_widget_order_desc))
