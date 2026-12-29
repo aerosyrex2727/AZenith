@@ -102,7 +102,7 @@ import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import zx.azenith.R
 import zx.azenith.ui.component.BlurCrossfadeText
-import zx.azenith.ui.component.ConnectedToggleRow
+import zx.azenith.ui.component.ExpressiveDropdownItem
 import zx.azenith.ui.component.ExpressiveList
 import zx.azenith.ui.component.ExpressiveListItem
 import zx.azenith.ui.component.ExpressiveSwitchItem
@@ -459,8 +459,16 @@ private fun SidepanelCustomizeSection(
         }
     )
 
+    val sideOptions = listOf("left", "right")
+    val sideLabels = listOf(leftLabel, rightLabel)
+    val lengthOptions = listOf(30, 50, 80)
+    val lengthLabels = listOf(
+        stringResource(R.string.sidepanel_length_compact),
+        stringResource(R.string.sidepanel_length_balanced),
+        stringResource(R.string.sidepanel_length_long)
+    )
+
     ExpressiveList(
-        title = stringResource(R.string.sidepanel_customize_title),
         content = listOf(
             {
                 SidepanelEdgePreview(
@@ -472,68 +480,28 @@ private fun SidepanelCustomizeSection(
                 )
             },
             {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 12.dp)
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.graphicsLayer { alpha = customizeHeaderAlpha }
-                    ) {
-                        Text(
-                            text = stringResource(R.string.sidepanel_edge_position),
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
+                ExpressiveDropdownItem(
+                    title = stringResource(R.string.sidepanel_edge_position),
+                    items = sideLabels,
+                    enabled = sidepanelOn,
+                    selectedIndex = if (sidePanelSide == "right") 1 else 0,
+                    focusKey = "sidepanel.edge_position",
+                    onItemSelected = { idx ->
+                        onSelectSide(sideOptions.getOrElse(idx) { "left" })
                     }
-                    Spacer(modifier = Modifier.height(10.dp))
-                    ConnectedToggleRow(
-                        options = listOf("left", "right"),
-                        selected = if (sidePanelSide == "right") "right" else "left",
-                        label = { value ->
-                            if (value == "right") rightLabel else leftLabel
-                        },
-                        onSelect = onSelectSide,
-                        focusKeyPrefix = "sidepanel.edge_position",
-                        enabled = sidepanelOn
-                    )
-                }
+                )
             },
             {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 12.dp)
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.graphicsLayer { alpha = customizeHeaderAlpha }
-                    ) {
-                        Text(
-                            text = stringResource(R.string.sidepanel_edge_length),
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
+                ExpressiveDropdownItem(
+                    title = stringResource(R.string.sidepanel_edge_length),
+                    items = lengthLabels,
+                    enabled = sidepanelOn,
+                    selectedIndex = lengthOptions.indexOf(sidePanelLength).coerceAtLeast(1),
+                    focusKey = "sidepanel.edge_length",
+                    onItemSelected = { idx ->
+                        onSelectLength(lengthOptions.getOrElse(idx) { 50 })
                     }
-                    Spacer(modifier = Modifier.height(10.dp))
-                    ConnectedToggleRow(
-                        options = listOf(30, 50, 80),
-                        selected = sidePanelLength,
-                        label = { value ->
-                            stringResource(
-                                when (value) {
-                                    30 -> R.string.sidepanel_length_compact
-                                    80 -> R.string.sidepanel_length_long
-                                    else -> R.string.sidepanel_length_balanced
-                                }
-                            )
-                        },
-                        onSelect = onSelectLength,
-                        focusKeyPrefix = "sidepanel.edge_length",
-                        enabled = sidepanelOn
-                    )
-                }
+                )
             },
             {
                 ExpressiveListItem(
@@ -716,14 +684,7 @@ private fun SidepanelFeaturesSection(
     featureTiles: List<SidepanelFeatureTile>,
     sidepanelOn: Boolean
 ) {
-    Column {
-        Text(
-            text = stringResource(R.string.sidepanel_features_title),
-            style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.padding(start = 12.dp, bottom = 8.dp)
-        )
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             featureTiles.chunked(2).forEach { rowTiles ->
                 if (rowTiles.size == 1) {
                     val tile = rowTiles.first()
@@ -770,7 +731,6 @@ private fun SidepanelFeaturesSection(
                     }
                 }
             }
-        }
     }
 }
 

@@ -79,7 +79,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberTopAppBarState
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
+import top.yukonga.miuix.kmp.basic.Switch as MiuixSwitch
 import top.yukonga.miuix.kmp.basic.rememberTopAppBarState as rememberMiuixTopAppBarState
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import zx.azenith.ui.component.MiuixArrowRight
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -301,16 +303,9 @@ fun SidepanelLiveMonitorScreen(navController: NavController) {
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
-                        Switch(
+                        MiuixSwitch(
                             checked = lm.enabled,
-                            onCheckedChange = { checked -> updateLm { it.copy(enabled = checked) } },
-                            thumbContent = {
-                                Icon(
-                                    imageVector = if (lm.enabled) Icons.Rounded.Check else Icons.Rounded.Close,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(SwitchDefaults.IconSize)
-                                )
-                            }
+                            onCheckedChange = { checked -> updateLm { it.copy(enabled = checked) } }
                         )
                     }
                 }
@@ -334,7 +329,6 @@ fun SidepanelLiveMonitorScreen(navController: NavController) {
                     if (idx >= 0) idx + 1 else 1
                 }
                 ExpressiveList(
-                    title = stringResource(R.string.livemonitor_metrics_title),
                     content = listOf(
                         {
                             ExpressiveDropdownItem(
@@ -423,36 +417,20 @@ fun SidepanelLiveMonitorScreen(navController: NavController) {
                 val layoutDefault = stringResource(R.string.livemonitor_layout_default)
                 val layoutMinimal = stringResource(R.string.livemonitor_layout_minimal)
                 val layoutStacked = stringResource(R.string.livemonitor_layout_stacked)
+                val layoutKeys = listOf("default", "minimal", "stacked")
+                val layoutLabels = listOf(layoutDefault, layoutMinimal, layoutStacked)
                 ExpressiveList(
-                    title = stringResource(R.string.livemonitor_appearance_title),
                     content = listOf(
                         {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .alpha(lmAlpha)
-                                    .padding(horizontal = 16.dp, vertical = 12.dp)
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.livemonitor_layout_style),
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = scheme.onSurface
-                                )
-                                Spacer(Modifier.height(10.dp))
-                                ConnectedToggleRow(
-                                    options = listOf("default", "minimal", "stacked"),
-                                    selected = lm.layoutStyle,
-                                    label = {
-                                        when (it) {
-                                            "minimal" -> layoutMinimal
-                                            "stacked" -> layoutStacked
-                                            else -> layoutDefault
-                                        }
-                                    },
-                                    onSelect = { style -> updateLm { it.copy(layoutStyle = style) } },
-                                    enabled = lm.enabled
-                                )
-                            }
+                            ExpressiveDropdownItem(
+                                title = stringResource(R.string.livemonitor_layout_style),
+                                items = layoutLabels,
+                                enabled = lm.enabled,
+                                selectedIndex = layoutKeys.indexOf(lm.layoutStyle).coerceAtLeast(0),
+                                onItemSelected = { idx ->
+                                    updateLm { it.copy(layoutStyle = layoutKeys.getOrElse(idx) { "default" }) }
+                                }
+                            )
                         },
                         {
                             Column(
@@ -469,23 +447,16 @@ fun SidepanelLiveMonitorScreen(navController: NavController) {
                                 ) {
                                     Text(
                                         text = stringResource(R.string.livemonitor_opacity),
-                                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                                        style = MaterialTheme.typography.titleMedium,
                                         color = scheme.onSurface
                                     )
-                                    Surface(
-                                        shape = RoundedCornerShape(10.dp),
-                                        color = scheme.surfaceContainerHigh
-                                    ) {
-                                        Text(
-                                            text = "${lm.opacity}%",
-                                            style = MaterialTheme.typography.labelMedium.copy(
-                                                fontWeight = FontWeight.Bold,
-                                                fontFeatureSettings = "tnum"
-                                            ),
-                                            color = scheme.primary,
-                                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
-                                        )
-                                    }
+                                    Text(
+                                        text = "${lm.opacity}%",
+                                        style = MaterialTheme.typography.bodyMedium.copy(
+                                            fontFeatureSettings = "tnum"
+                                        ),
+                                        color = MiuixTheme.colorScheme.onSurfaceVariantActions
+                                    )
                                 }
                                 ZenithSlider(
                                     value = lm.opacity.toFloat(),
@@ -511,23 +482,16 @@ fun SidepanelLiveMonitorScreen(navController: NavController) {
                                 ) {
                                     Text(
                                         text = stringResource(R.string.livemonitor_scale),
-                                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                                        style = MaterialTheme.typography.titleMedium,
                                         color = scheme.onSurface
                                     )
-                                    Surface(
-                                        shape = RoundedCornerShape(10.dp),
-                                        color = scheme.surfaceContainerHigh
-                                    ) {
-                                        Text(
-                                            text = "${lm.scalePercent}%",
-                                            style = MaterialTheme.typography.labelMedium.copy(
-                                                fontWeight = FontWeight.Bold,
-                                                fontFeatureSettings = "tnum"
-                                            ),
-                                            color = scheme.primary,
-                                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
-                                        )
-                                    }
+                                    Text(
+                                        text = "${lm.scalePercent}%",
+                                        style = MaterialTheme.typography.bodyMedium.copy(
+                                            fontFeatureSettings = "tnum"
+                                        ),
+                                        color = MiuixTheme.colorScheme.onSurfaceVariantActions
+                                    )
                                 }
                                 ZenithSlider(
                                     value = lm.scalePercent.toFloat(),
@@ -543,9 +507,8 @@ fun SidepanelLiveMonitorScreen(navController: NavController) {
             }
 
             item {
-                Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(12.dp))
                 ExpressiveList(
-                    title = stringResource(R.string.livemonitor_configuration_title),
                     content = listOf(
                         {
                             ExpressiveListItem(
@@ -707,7 +670,6 @@ fun SidepanelColorSchemeAppsScreen(navController: NavController) {
             } else {
                 item {
                     ExpressiveList(
-                        title = stringResource(R.string.sidepanel_enabled_apps),
                         content = items.map { entry ->
                             {
                                 ExpressiveListItem(
@@ -884,7 +846,6 @@ fun SidepanelCrosshairAppsScreen(navController: NavController) {
             } else {
                 item {
                     ExpressiveList(
-                        title = stringResource(R.string.sidepanel_enabled_apps),
                         content = items.map { entry ->
                             {
                                 ExpressiveListItem(
@@ -1078,7 +1039,6 @@ fun SidepanelTouchMacrosScreen(navController: NavController) {
             } else {
                 item {
                     ExpressiveList(
-                        title = stringResource(R.string.touchmacro_saved_macros_header, macros.size),
                         content = macros.map { item ->
                             {
                                 val sec = item.durationMs / 1000.0

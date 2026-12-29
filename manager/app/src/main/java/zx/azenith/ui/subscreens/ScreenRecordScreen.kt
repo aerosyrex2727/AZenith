@@ -144,7 +144,6 @@ fun ScreenRecordScreen(navController: NavController) {
             ) {
                 item {
                     ExpressiveList(
-                        title = stringResource(R.string.screenrec_section_video),
                         content = listOf(
                             {
                                 ExpressiveDropdownItem(
@@ -193,9 +192,8 @@ fun ScreenRecordScreen(navController: NavController) {
                 }
 
                 item {
-                    Spacer(modifier = Modifier.height(14.dp))
+                    Spacer(modifier = Modifier.height(12.dp))
                     ExpressiveList(
-                        title = stringResource(R.string.section_audio),
                         content = listOf(
                             {
                                 ExpressiveDropdownItem(
@@ -219,9 +217,8 @@ fun ScreenRecordScreen(navController: NavController) {
                 }
 
                 item {
-                    Spacer(modifier = Modifier.height(14.dp))
+                    Spacer(modifier = Modifier.height(12.dp))
                     ExpressiveList(
-                        title = stringResource(R.string.screenrec_section_overlay),
                         content = listOf(
                             {
                                 ExpressiveSwitchItem(

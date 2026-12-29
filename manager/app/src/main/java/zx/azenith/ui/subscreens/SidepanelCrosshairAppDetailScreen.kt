@@ -74,7 +74,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberTopAppBarState
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
+import top.yukonga.miuix.kmp.basic.Switch as MiuixSwitch
 import top.yukonga.miuix.kmp.basic.rememberTopAppBarState as rememberMiuixTopAppBarState
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -192,7 +194,7 @@ fun SidepanelCrosshairAppDetailScreen(
                 label = "CrosshairStatusFg"
             )
             Surface(
-                shape = azShape(26.dp),
+                shape = azShape(16.dp),
                 color = scheme.surfaceContainerLow,
                 modifier = Modifier
                     .fillMaxWidth()
@@ -334,16 +336,9 @@ fun SidepanelCrosshairAppDetailScreen(
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
-                        Switch(
+                        MiuixSwitch(
                             checked = ch.enabled,
-                            onCheckedChange = { v -> updateCh { it.copy(enabled = v) } },
-                            thumbContent = {
-                                Icon(
-                                    imageVector = if (ch.enabled) Icons.Rounded.Check else Icons.Rounded.Close,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(SwitchDefaults.IconSize)
-                                )
-                            }
+                            onCheckedChange = { v -> updateCh { it.copy(enabled = v) } }
                         )
                     }
                 }
@@ -622,12 +617,7 @@ fun SidepanelCrosshairAppDetailScreen(
 
 @Composable
 private fun CrosshairSectionLabel(text: String) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.titleSmall,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(start = 10.dp, bottom = 6.dp, top = 4.dp)
-    )
+    Spacer(modifier = Modifier.height(4.dp))
 }
 
 @Composable
@@ -740,23 +730,16 @@ private fun CrosshairGeometrySliderItem(
         ) {
             Text(
                 text = label,
-                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                style = MaterialTheme.typography.titleMedium,
                 color = scheme.onSurface
             )
-            Surface(
-                shape = RoundedCornerShape(10.dp),
-                color = scheme.surfaceContainerHigh
-            ) {
-                Text(
-                    text = valueText,
-                    style = MaterialTheme.typography.labelMedium.copy(
-                        fontWeight = FontWeight.Bold,
-                        fontFeatureSettings = "tnum"
-                    ),
-                    color = scheme.primary,
-                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
-                )
-            }
+            Text(
+                text = valueText,
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    fontFeatureSettings = "tnum"
+                ),
+                color = MiuixTheme.colorScheme.onSurfaceVariantActions
+            )
         }
         ZenithSlider(
             value = value,

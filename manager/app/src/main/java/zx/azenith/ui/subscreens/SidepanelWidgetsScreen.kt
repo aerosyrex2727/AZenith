@@ -380,7 +380,6 @@ fun SidepanelWidgetsScreen(navController: NavController) {
         val bannerItem: LazyListScope.() -> Unit = {
             item(key = "banner_section") {
                 ExpressiveList(
-                    title = stringResource(R.string.sidepanel_network_clock_banner),
                     content = buildList {
                         add {
                             Column(
@@ -447,7 +446,7 @@ fun SidepanelWidgetsScreen(navController: NavController) {
                             Text(
                                 text = stringResource(R.string.sidepanel_active_widgets),
                                 style = MaterialTheme.typography.labelLarge,
-                                color = scheme.primary
+                                color = scheme.onSurfaceVariant
                             )
                             AnimatedContent(
                                 targetState = activeWidgets.size,
@@ -459,7 +458,7 @@ fun SidepanelWidgetsScreen(navController: NavController) {
                                 Text(
                                     text = "($count)",
                                     style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
-                                    color = scheme.primary
+                                    color = scheme.onSurfaceVariant
                                 )
                             }
                         }
@@ -476,7 +475,7 @@ fun SidepanelWidgetsScreen(navController: NavController) {
 
                     if (activeWidgets.isEmpty()) {
                         Surface(
-                            shape = azShape(22.dp),
+                            shape = azShape(16.dp),
                             color = scheme.surfaceContainerLow,
                             modifier = Modifier.fillMaxWidth()
                         ) {
@@ -875,7 +874,6 @@ fun SidepanelWidgetsScreen(navController: NavController) {
                     )
                 ) {
                     ExpressiveList(
-                        title = stringResource(R.string.sidepanel_hidden_widgets_count, libraryWidgets.size),
                         content = libraryWidgets.map { widgetId ->
                             {
                                 val meta = catalog[widgetId]

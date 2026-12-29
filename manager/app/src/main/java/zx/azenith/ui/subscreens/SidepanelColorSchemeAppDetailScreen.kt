@@ -381,7 +381,7 @@ private fun PerAppColorHeroCard(
         modifier = modifier
             .fillMaxWidth()
             .then(if (height != null) Modifier.height(height) else Modifier),
-        shape = azShape(26.dp),
+        shape = azShape(16.dp),
         color = colorScheme.surfaceContainerLow
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
@@ -450,15 +450,5 @@ private fun PerAppColorHeroCard(
 
 @Composable
 private fun SidepanelColorSectionLabel(text: String) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.titleSmall,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(
-            start = 12.dp,
-            end = 12.dp,
-            top = 16.dp,
-            bottom = 8.dp
-        )
-    )
+    Spacer(modifier = Modifier.height(12.dp))
 }

@@ -65,7 +65,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberTopAppBarState
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
+import top.yukonga.miuix.kmp.basic.Switch as MiuixSwitch
 import top.yukonga.miuix.kmp.basic.rememberTopAppBarState as rememberMiuixTopAppBarState
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import zx.azenith.ui.component.MiuixArrowRight
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -202,7 +204,6 @@ fun SidepanelTouchMacroDetailScreen(
                 val sec = current.durationMs / 1000.0
                 val mode = stringResource(if (current.loopMode) R.string.touchmacro_mode_loop else R.string.touchmacro_mode_once)
                 ExpressiveList(
-                    title = stringResource(R.string.touchmacro_config_section),
                     content = listOf(
                         {
                             ExpressiveListItem(
@@ -242,22 +243,15 @@ fun SidepanelTouchMacroDetailScreen(
                                 ) {
                                     Text(
                                         text = stringResource(R.string.touchmacro_overlay_size),
-                                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold)
+                                        style = MaterialTheme.typography.titleMedium
                                     )
-                                    Surface(
-                                        shape = RoundedCornerShape(10.dp),
-                                        color = MaterialTheme.colorScheme.surfaceContainerHigh
-                                    ) {
-                                        Text(
-                                            text = "${current.sizeDp}dp",
-                                            style = MaterialTheme.typography.labelMedium.copy(
-                                                fontWeight = FontWeight.Bold,
-                                                fontFeatureSettings = "tnum"
-                                            ),
-                                            color = MaterialTheme.colorScheme.primary,
-                                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
-                                        )
-                                    }
+                                    Text(
+                                        text = "${current.sizeDp}dp",
+                                        style = MaterialTheme.typography.bodyMedium.copy(
+                                            fontFeatureSettings = "tnum"
+                                        ),
+                                        color = MiuixTheme.colorScheme.onSurfaceVariantActions
+                                    )
                                 }
                                 ZenithSlider(
                                     value = current.sizeDp.toFloat(),
@@ -330,16 +324,9 @@ fun SidepanelTouchMacroDetailScreen(
                                     )
                                 },
                                 trailingContent = {
-                                    Switch(
+                                    MiuixSwitch(
                                         checked = checked,
-                                        onCheckedChange = toggleApp,
-                                        thumbContent = {
-                                            Icon(
-                                                imageVector = if (checked) Icons.Rounded.Check else Icons.Rounded.Close,
-                                                contentDescription = null,
-                                                modifier = Modifier.size(SwitchDefaults.IconSize)
-                                            )
-                                        }
+                                        onCheckedChange = toggleApp
                                     )
                                 }
                             )
@@ -347,14 +334,12 @@ fun SidepanelTouchMacroDetailScreen(
                     }
                 }
                 ExpressiveList(
-                    title = stringResource(R.string.touchmacro_enabled_apps_section),
                     content = appRows
                 )
             }
 
             item {
                 ExpressiveList(
-                    title = stringResource(R.string.touchmacro_export_section),
                     content = listOf(
                         {
                             ExpressiveListItem(
