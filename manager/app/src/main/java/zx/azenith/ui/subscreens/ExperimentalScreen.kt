@@ -109,7 +109,7 @@ fun ExperimentalScreen(navController: NavController) {
                     Box(
                         modifier = Modifier
                             .size(80.dp)
-                            .clip(azShape(26.dp))
+                            .clip(azShape(16.dp))
                             .background(MaterialTheme.colorScheme.surfaceContainerHigh),
                         contentAlignment = Alignment.Center
                     ) {

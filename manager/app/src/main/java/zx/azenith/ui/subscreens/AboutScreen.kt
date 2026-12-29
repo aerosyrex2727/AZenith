@@ -197,7 +197,7 @@ fun AboutScreen(navController: NavController) {
                     Text(
                         text = stringResource(R.string.str_version_buildconfig_version_na, BuildConfig.VERSION_NAME),
                         style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.primary
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
 
                     Spacer(modifier = Modifier.height(24.dp))
@@ -211,8 +211,8 @@ fun AboutScreen(navController: NavController) {
                             onClick = { openLink("https://t.me/ArchHavenDisc") },
                             modifier = Modifier.fillMaxWidth(),
                             colors = ButtonDefaults.filledTonalButtonColors(
-                                containerColor = MaterialTheme.colorScheme.primaryContainer,
-                                contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                contentColor = MaterialTheme.colorScheme.onSurface
                             )
                         ) {
                             Icon(
@@ -439,8 +439,8 @@ private fun OpenSourceRow(
     ) {
         Surface(
             shape = azShape(12.dp),
-            color = MaterialTheme.colorScheme.primaryContainer,
-            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            contentColor = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.size(40.dp)
         ) {
             Box(
@@ -470,11 +470,7 @@ private fun OpenSourceRow(
             )
         }
         Spacer(modifier = Modifier.width(12.dp))
-        Icon(
-            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant
-        )
+        MiuixArrowRight()
     }
 }
 

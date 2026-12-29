@@ -169,7 +169,7 @@ fun LibrariesScreen(navController: NavController) {
                                             Text(
                                                 text = licenseNames,
                                                 style = MaterialTheme.typography.labelSmall,
-                                                color = MaterialTheme.colorScheme.primary
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
                                             )
                                         }
                                     }
@@ -178,15 +178,15 @@ fun LibrariesScreen(navController: NavController) {
                             trailingContent = library.artifactVersion?.takeIf(String::isNotBlank)?.let { version ->
                                 {
                                     Surface(
-                                        color = MaterialTheme.colorScheme.primaryContainer,
+                                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
                                         shape = azShape(12.dp)
                                     ) {
                                         Text(
                                             text = version,
                                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                                             style = MaterialTheme.typography.labelMedium,
-                                            fontWeight = FontWeight.Bold,
-                                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                                            fontWeight = FontWeight.Medium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
                                     }
                                 }

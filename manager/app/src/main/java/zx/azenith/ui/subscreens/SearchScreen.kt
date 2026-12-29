@@ -92,6 +92,7 @@ import zx.azenith.R
 import zx.azenith.ui.component.ExpressiveList
 import zx.azenith.ui.component.ExpressiveListItem
 import zx.azenith.ui.component.JumpRow
+import zx.azenith.ui.component.MiuixArrowBack
 import zx.azenith.ui.component.MiuixArrowRight
 import zx.azenith.ui.component.SearchJump
 import zx.azenith.ui.component.ScaffoldContainerColor
@@ -287,10 +288,7 @@ fun SearchScreen(
                             },
                             modifier = Modifier.focusProperties { canFocus = false }
                         ) {
-                            Icon(
-                                Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = stringResource(R.string.cd_back)
-                            )
+                            MiuixArrowBack()
                         }
                     },
                     colors = TopAppBarDefaults.topAppBarColors(
@@ -378,7 +376,7 @@ fun SearchScreen(
                                 Text(
                                     text = stringResource(group.labelRes),
                                     style = MaterialTheme.typography.labelLarge,
-                                    color = colorScheme.primary,
+                                    color = colorScheme.onSurfaceVariant,
                                     modifier = Modifier.padding(
                                         start = 16.dp,
                                         top = 16.dp,
