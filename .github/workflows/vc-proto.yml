@@ -1,0 +1,140 @@
+name: AZenith VC Prototype
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - vc-proto
+    paths:
+      - "vc-proto/**"
+      - ".github/workflows/vc-proto.yml"
+
+concurrency:
+  group: vc-proto-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-vc-proto:
+    name: Build VC Prototype APK (Rust + Android)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6.0.2
+        with:
+          fetch-depth: 0
+
+      - name: NDK Setup
+        uses: nttld/setup-ndk@v1.6.0
+        with:
+          ndk-version: r30
+
+      - name: Setup Rust Toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+
+      - name: Cache Cargo (vc-proto)
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            ~/.cargo/bin/cargo-ndk
+            vc-proto/rust/target
+          key: ${{ runner.os }}-cargo-vc-proto-${{ hashFiles('vc-proto/rust/Cargo.toml') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-vc-proto-
+
+      - name: Install cargo-ndk
+        run: |
+          if ! command -v cargo-ndk >/dev/null 2>&1; then
+            cargo install cargo-ndk
+          fi
+
+      - name: Build Rust VC Library (arm64-v8a)
+        working-directory: ./vc-proto/rust
+        run: |
+          RUSTFLAGS="-C link-arg=-Wl,--gc-sections -C link-arg=-Wl,--icf=all -C link-arg=-Wl,--as-needed" \
+            cargo ndk -t arm64-v8a build --release --lib
+          LLVM_STRIP="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip"
+          "$LLVM_STRIP" --strip-all --remove-section=.comment \
+            target/aarch64-linux-android/release/libazenith_vc.so
+          mkdir -p ../android/app/src/main/jniLibs/arm64-v8a
+          cp target/aarch64-linux-android/release/libazenith_vc.so \
+            ../android/app/src/main/jniLibs/arm64-v8a/libazenith_vc.so
+          ls -lh ../android/app/src/main/jniLibs/arm64-v8a/libazenith_vc.so
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v5
+        with:
+          java-version: "21"
+          distribution: temurin
+
+      - name: Setup Gradle 9.9.3
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 9.9.3
+
+      - name: Decode Release Keystore
+        env:
+          KEYSTORE: ${{ secrets.KEYSTORE }}
+        run: |
+          if [ -z "$KEYSTORE" ]; then
+            echo "Error: KEYSTORE secret is empty!" >&2
+            exit 1
+          fi
+          echo "$KEYSTORE" | base64 -d > vc-proto/android/app/azenith.jks
+
+      - name: Build Release APK
+        working-directory: ./vc-proto/android
+        env:
+          KS_PWD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KS_ALIAS: ${{ secrets.KEYSTORE_ALIAS }}
+        run: gradle assembleRelease
+
+      - name: Cleanup Temporary Keystore
+        if: always()
+        run: rm -f vc-proto/android/app/azenith.jks
+
+      - name: Rename and Verify APK
+        id: apk
+        run: |
+          APK_PATH=$(find vc-proto/android/app/build/outputs/apk/release -name "*.apk" | head -n 1)
+          if [ -z "$APK_PATH" ] || [ ! -f "$APK_PATH" ]; then
+            echo "Error: VC Prototype APK not found!" >&2
+            exit 1
+          fi
+          BUILD_NUM=$(git rev-list HEAD --count)
+          SHORT_SHA=$(git rev-parse --short HEAD)
+          APK_DIR=$(dirname "$APK_PATH")
+          RENAMED_APK="${APK_DIR}/AZenith-VC-Proto-${BUILD_NUM}-${SHORT_SHA}-release.apk"
+          mv "$APK_PATH" "$RENAMED_APK"
+          BUILD_TOOLS_DIR=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)
+          "$BUILD_TOOLS_DIR/apksigner" verify --verbose "$RENAMED_APK"
+          echo "apkPath=$RENAMED_APK" >> "$GITHUB_OUTPUT"
+          ls -lh "$RENAMED_APK"
+
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v7.0.1
+        with:
+          name: azenith-vc-proto-apk
+          path: ${{ steps.apk.outputs.apkPath }}
+          if-no-files-found: error
+
+      - name: Upload To Telegram
+        env:
+          CHAT_ID: ${{ secrets.CHAT_ID }}
+          BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+          COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
+          COMMIT_URL: ${{ github.event.head_commit.url }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          TITLE: AZenith VC Proto
+        run: |
+          if [ -n "$CHAT_ID" ] && [ -n "$BOT_TOKEN" ]; then
+            export VERSION=$(git rev-list --count HEAD)
+            bash .github/scripts/telebot.sh "${{ steps.apk.outputs.apkPath }}"
+          else
+            echo "Telegram bot token or chatid is undefined!" >&2
+            exit 1
+          fi
