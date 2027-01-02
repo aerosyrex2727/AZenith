@@ -12,7 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-//! Low-RAM Neural Voice Conversion ONNX Runtime (`ort` + XNNPACK) backend supporting:
+//! Low-RAM Neural Voice Conversion ONNX Runtime (`ort` + ARM64 NEON/MLAS CPU EP) backend supporting:
 //!
 //! 1) **RVC v2 ONNX (Recommended for Record -> Process -> Playback)**:
 //!    - Sequential load -> run -> drop (`vec-768-layer-12.onnx` is freed completely before
@@ -31,7 +31,7 @@ use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
 use ort::environment::Environment;
-use ort::ep::{CPU, XNNPACK};
+use ort::ep::CPU;
 use ort::session::Session;
 use ort::session::builder::GraphOptimizationLevel;
 use ort::value::Tensor;
@@ -341,7 +341,14 @@ impl RvcV2Pipeline {
                     if shape.len() != 3 {
                         return Err(format!("unexpected hubert output shape: {:?}", shape));
                     }
-                    (shape[1] as usize, shape[2] as usize, data.to_vec())
+                    let t50 = if shape[0] == 1 {
+                        shape[1] as usize
+                    } else if shape[1] == 1 {
+                        shape[0] as usize
+                    } else {
+                        shape[1] as usize
+                    };
+                    (t50, shape[2] as usize, data.to_vec())
                 };
 
                 detected_dim = dim;
@@ -397,6 +404,27 @@ impl RvcV2Pipeline {
 
         let (model_sr, full_raw_audio) = {
             let mut voice_sess = build_low_ram_session(&self.voice_path, self.threads)?;
+            let mut has_pitch = false;
+            let mut has_pitchf = false;
+            for inp in voice_sess.inputs() {
+                let name = inp.name();
+                if name == "pitch" {
+                    has_pitch = true;
+                } else if name == "pitchf" {
+                    has_pitchf = true;
+                } else if name == "phone" {
+                    if let Some(shape) = inp.dtype().tensor_shape() {
+                        if shape.len() == 3 && shape[2] > 0 && shape[2] as usize != feat_dim {
+                            return Err(format!(
+                                "dimensi fitur tidak cocok: ContentVec={} vs model={} (cek RVC v1 256 vs v2 768)",
+                                feat_dim, shape[2]
+                            ));
+                        }
+                    }
+                }
+            }
+            let use_f0 = has_pitch && has_pitchf;
+
             let mut stitched: Vec<f32> = Vec::new();
             let mut detected_sr: u32 = 40_000;
             let mut spf: usize = 400; // samples per 10ms frame
@@ -413,8 +441,6 @@ impl RvcV2Pipeline {
 
                 let phone_slice =
                     all_phone[ctx_start * feat_dim..ctx_end * feat_dim].to_vec();
-                let pitch_slice = all_pitch[ctx_start..ctx_end].to_vec();
-                let pitchf_slice = all_pitchf[ctx_start..ctx_end].to_vec();
                 let rnd_data = deterministic_gaussian(
                     192 * ctx_len,
                     0x5A45_5853_4849_4101u64.wrapping_add(ctx_start as u64 * 9973),
@@ -424,26 +450,39 @@ impl RvcV2Pipeline {
                     .map_err(|e| format!("phone tensor: {e}"))?;
                 let len_tensor = Tensor::from_array(([1usize], vec![ctx_len as i64]))
                     .map_err(|e| format!("phone_lengths tensor: {e}"))?;
-                let pitch_tensor = Tensor::from_array(([1usize, ctx_len], pitch_slice))
-                    .map_err(|e| format!("pitch tensor: {e}"))?;
-                let pitchf_tensor = Tensor::from_array(([1usize, ctx_len], pitchf_slice))
-                    .map_err(|e| format!("pitchf tensor: {e}"))?;
                 let ds_tensor = Tensor::from_array(([1usize], vec![speaker_id]))
                     .map_err(|e| format!("ds tensor: {e}"))?;
                 let rnd_tensor = Tensor::from_array(([1usize, 192usize, ctx_len], rnd_data))
                     .map_err(|e| format!("rnd tensor: {e}"))?;
 
                 let chunk_audio = {
-                    let outputs = voice_sess
-                        .run(ort::inputs![
-                            "phone" => phone_tensor,
-                            "phone_lengths" => len_tensor,
-                            "pitch" => pitch_tensor,
-                            "pitchf" => pitchf_tensor,
-                            "ds" => ds_tensor,
-                            "rnd" => rnd_tensor
-                        ])
-                        .map_err(|e| format!("rvc voice run: {e}"))?;
+                    let outputs = if use_f0 {
+                        let pitch_slice = all_pitch[ctx_start..ctx_end].to_vec();
+                        let pitchf_slice = all_pitchf[ctx_start..ctx_end].to_vec();
+                        let pitch_tensor = Tensor::from_array(([1usize, ctx_len], pitch_slice))
+                            .map_err(|e| format!("pitch tensor: {e}"))?;
+                        let pitchf_tensor = Tensor::from_array(([1usize, ctx_len], pitchf_slice))
+                            .map_err(|e| format!("pitchf tensor: {e}"))?;
+                        voice_sess
+                            .run(ort::inputs![
+                                "phone" => phone_tensor,
+                                "phone_lengths" => len_tensor,
+                                "pitch" => pitch_tensor,
+                                "pitchf" => pitchf_tensor,
+                                "ds" => ds_tensor,
+                                "rnd" => rnd_tensor
+                            ])
+                            .map_err(|e| format!("rvc voice run: {e}"))?
+                    } else {
+                        voice_sess
+                            .run(ort::inputs![
+                                "phone" => phone_tensor,
+                                "phone_lengths" => len_tensor,
+                                "ds" => ds_tensor,
+                                "rnd" => rnd_tensor
+                            ])
+                            .map_err(|e| format!("rvc voice run(no-f0): {e}"))?
+                    };
                     let (_, pcm) = outputs[0]
                         .try_extract_tensor::<f32>()
                         .map_err(|e| format!("rvc audio extract: {e}"))?;
@@ -822,7 +861,10 @@ fn build_low_ram_session(model_path: &Path, num_threads: usize) -> Result<Sessio
         .map_err(|e| format!("intra threads: {e}"))?
         .with_inter_threads(1)
         .map_err(|e| format!("inter threads: {e}"))?
-        .with_execution_providers([XNNPACK::default().build(), CPU::default().build()])
+        // Use ARM64 NEON/MLAS CPU EP directly: ORT 1.20.0 XNNPACK EP has a bug in Gemm
+        // where dynamic dim(0) is frozen to M_=1, breaking Transformer out_proj reshapes,
+        // and CPU EP also avoids duplicating pre-packed XNNPACK weight caches in RAM.
+        .with_execution_providers([CPU::default().build()])
         .map_err(|e| format!("execution providers: {e}"))?
         .commit_from_file(model_path)
         .map_err(|e| format!("load '{}': {e}", model_path.display()))

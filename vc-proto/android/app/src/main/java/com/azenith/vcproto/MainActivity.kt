@@ -629,7 +629,7 @@ private fun VcProtoScreen(
                         modifier = Modifier.padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Text("Neural ONNX (RVC v2 / Track 3, XNNPACK)", style = MaterialTheme.typography.titleSmall)
+                        Text("Neural ONNX (RVC v2 / Track 3, CPU NEON)", style = MaterialTheme.typography.titleSmall)
                         Text(
                             text = onnxStatus,
                             style = MaterialTheme.typography.bodySmall,
