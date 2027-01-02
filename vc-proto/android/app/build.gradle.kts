@@ -5,12 +5,13 @@ plugins {
 
 android {
     namespace = "com.azenith.vcproto"
-    compileSdk = 36
+    compileSdk = 37
+    compileSdkMinor = 2
 
     defaultConfig {
         applicationId = "com.azenith.vcproto"
         minSdk = 29
-        targetSdk = 36
+        targetSdk = 37
         versionCode = 1
         versionName = "0.1.0-proto"
         ndk {
