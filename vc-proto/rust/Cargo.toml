@@ -1,0 +1,30 @@
+[package]
+name = "azenith-vc"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+description = "AZenith streaming real-time voice conversion prototype (Track 3 ONNX + pure-Rust DSP fallback)"
+
+[lib]
+name = "azenith_vc"
+crate-type = ["cdylib", "rlib"]
+
+[[bin]]
+name = "vc-cli"
+path = "src/bin/vc_cli.rs"
+
+[dependencies]
+ort = { version = "2.0.0-rc.15", default-features = false, features = ["std", "load-dynamic", "xnnpack", "api-20"] }
+jni = "0.21"
+
+[profile.dev.build-override]
+opt-level = 2
+
+[profile.release.build-override]
+opt-level = 2
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+strip = "symbols"
