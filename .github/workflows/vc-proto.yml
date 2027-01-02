@@ -123,6 +123,7 @@ jobs:
           if-no-files-found: error
 
       - name: Upload To Telegram
+        timeout-minutes: 3
         env:
           CHAT_ID: ${{ secrets.CHAT_ID }}
           BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
@@ -133,7 +134,7 @@ jobs:
         run: |
           if [ -n "$CHAT_ID" ] && [ -n "$BOT_TOKEN" ]; then
             export VERSION=$(git rev-list --count HEAD)
-            bash .github/scripts/telebot.sh "${{ steps.apk.outputs.apkPath }}"
+            timeout 120 bash .github/scripts/telebot.sh "${{ steps.apk.outputs.apkPath }}"
           else
             echo "Telegram bot token or chatid is undefined!" >&2
             exit 1
