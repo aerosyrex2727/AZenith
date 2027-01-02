@@ -29,9 +29,10 @@ use std::f32::consts::PI;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
+use std::time::Instant;
 
 use ort::environment::Environment;
-use ort::ep::CPU;
+use ort::ep::{CPU, NNAPI};
 use ort::session::Session;
 use ort::session::builder::GraphOptimizationLevel;
 use ort::value::Tensor;
@@ -83,11 +84,13 @@ pub struct NeuralPipeline {
     description: String,
     f0_up_key: f32,
     speaker_id: i64,
+    use_nnapi: bool,
+    last_profile: String,
 }
 
 impl NeuralPipeline {
     /// Auto-detects RVC v2 ONNX models first, then falls back to Track 3 3-stage ONNX models.
-    pub fn load_from_dir(dir: &Path, num_threads: usize) -> Result<Self, String> {
+    pub fn load_from_dir(dir: &Path, num_threads: usize, use_nnapi: bool) -> Result<Self, String> {
         let threads = num_threads.clamp(1, 4);
 
         if let Some((hubert_path, voice_path)) = find_rvc_models(dir) {
@@ -100,12 +103,14 @@ impl NeuralPipeline {
                 .to_string();
             let hubert_mb = fs::metadata(&hubert_path).map(|m| m.len() / (1024 * 1024)).unwrap_or(0);
             let voice_mb = fs::metadata(&voice_path).map(|m| m.len() / (1024 * 1024)).unwrap_or(0);
-            let rvc = RvcV2Pipeline::new(hubert_path, voice_path, threads);
+            let rvc = RvcV2Pipeline::new(hubert_path, voice_path, threads, use_nnapi);
             return Ok(Self {
                 backend: NeuralBackend::RvcV2(rvc),
                 description: format!("RVCv2 ({voice_name}, {hubert_mb}+{voice_mb} MB, low-RAM seq)"),
                 f0_up_key: 12.0,
                 speaker_id: 0,
+                use_nnapi,
+                last_profile: String::new(),
             });
         }
 
@@ -120,12 +125,15 @@ impl NeuralPipeline {
                 &vocoder,
                 spk.exists().then_some(spk.as_path()),
                 threads,
+                use_nnapi,
             )?;
             return Ok(Self {
                 backend: NeuralBackend::Track3(t3),
                 description: "Track3 (3-stage)".to_string(),
                 f0_up_key: 0.0,
                 speaker_id: 0,
+                use_nnapi,
+                last_profile: String::new(),
             });
         }
 
@@ -137,6 +145,17 @@ impl NeuralPipeline {
 
     pub fn description(&self) -> &str {
         &self.description
+    }
+
+    pub fn last_profile(&self) -> &str {
+        &self.last_profile
+    }
+
+    pub fn set_use_nnapi(&mut self, enabled: bool) {
+        self.use_nnapi = enabled;
+        if let NeuralBackend::RvcV2(rvc) = &mut self.backend {
+            rvc.set_use_nnapi(enabled);
+        }
     }
 
     pub fn set_f0_up_key(&mut self, semitones: f32) {
@@ -154,8 +173,9 @@ impl NeuralPipeline {
     }
 
     pub fn reset_caches(&mut self) {
-        if let NeuralBackend::Track3(t3) = &mut self.backend {
-            t3.reset_caches();
+        match &mut self.backend {
+            NeuralBackend::Track3(t3) => t3.reset_caches(),
+            NeuralBackend::RvcV2(rvc) => rvc.clear_cache(),
         }
     }
 
@@ -181,7 +201,9 @@ impl NeuralPipeline {
     ) -> Result<Vec<f32>, String> {
         match &mut self.backend {
             NeuralBackend::RvcV2(rvc) => {
-                rvc.convert_16k(samples_16k, self.f0_up_key, self.speaker_id, out_sr)
+                let res = rvc.convert_16k(samples_16k, self.f0_up_key, self.speaker_id, out_sr);
+                self.last_profile = rvc.last_profile().to_string();
+                res
             }
             NeuralBackend::Track3(t3) => {
                 let pcm_24k = t3.forward_utterance_16k(samples_16k)?;
@@ -199,9 +221,11 @@ impl NeuralPipeline {
 }
 
 fn find_rvc_models(dir: &Path) -> Option<(PathBuf, PathBuf)> {
+    // Prefer INT8 quantized ContentVec when present (~3x faster & ~3.5x less RAM on ARM64)
     let hubert_candidates = [
-        "vec-768-layer-12.onnx",
         "vec-768-layer-12-int8.onnx",
+        "vec-768-layer-12.onnx",
+        "contentvec-int8.onnx",
         "contentvec.onnx",
         "contentvec_base.onnx",
         "hubert.onnx",
@@ -222,8 +246,9 @@ fn find_rvc_models(dir: &Path) -> Option<(PathBuf, PathBuf)> {
     }
 
     let ignored = [
-        "vec-768-layer-12.onnx",
         "vec-768-layer-12-int8.onnx",
+        "vec-768-layer-12.onnx",
+        "contentvec-int8.onnx",
         "contentvec.onnx",
         "contentvec_base.onnx",
         "hubert.onnx",
@@ -248,20 +273,302 @@ fn find_rvc_models(dir: &Path) -> Option<(PathBuf, PathBuf)> {
     None
 }
 
-/// Low-RAM sequential RVC v2 pipeline: opens and drops `hubert` BEFORE opening `voice`.
+struct CachedFeatures {
+    clip_hash: u64,
+    clip_len: usize,
+    total_frames: usize,
+    feat_dim: usize,
+    all_phone: Vec<f32>,
+    raw_f0: Vec<f32>,
+}
+
+fn hash_samples_fnv1a(samples: &[f32]) -> u64 {
+    let mut h: u64 = 0xcbf29ce484222325;
+    for &s in samples {
+        h ^= s.to_bits() as u64;
+        h = h.wrapping_mul(0x100000001b3);
+    }
+    h ^ (samples.len() as u64)
+}
+
+/// Low-RAM sequential RVC v2 pipeline: opens and drops `hubert` BEFORE opening `voice`,
+/// purges Android Bionic/Scudo heap pages between phases so repeated recordings stay low-RSS,
+/// and caches ContentVec + F0 features for fast pitch re-processing.
 pub struct RvcV2Pipeline {
     hubert_path: PathBuf,
     voice_path: PathBuf,
     threads: usize,
+    use_nnapi: bool,
+    cache: Option<CachedFeatures>,
+    last_profile: String,
 }
 
 impl RvcV2Pipeline {
-    pub fn new(hubert_path: PathBuf, voice_path: PathBuf, threads: usize) -> Self {
+    pub fn new(hubert_path: PathBuf, voice_path: PathBuf, threads: usize, use_nnapi: bool) -> Self {
         Self {
             hubert_path,
             voice_path,
             threads,
+            use_nnapi,
+            cache: None,
+            last_profile: String::new(),
         }
+    }
+
+    pub fn set_use_nnapi(&mut self, enabled: bool) {
+        self.use_nnapi = enabled;
+    }
+
+    pub fn clear_cache(&mut self) {
+        self.cache = None;
+    }
+
+    pub fn last_profile(&self) -> &str {
+        &self.last_profile
+    }
+
+    fn run_hubert_pass(
+        &self,
+        samples_16k: &[f32],
+        use_nnapi: bool,
+    ) -> Result<(usize, usize, Vec<f32>, &'static str), String> {
+        // 1.5 s core + 0.20 s left/right context keeps Transformer O(T^2) attention & RAM small
+        const CORE_SAMPLES: usize = 24_000; // 1.5 s @ 16 kHz = 150 frames (100 Hz)
+        const PAD_SAMPLES: usize = 3_200; // 0.20 s @ 16 kHz = 20 frames (100 Hz)
+        const PAD_FRAMES_100: usize = PAD_SAMPLES / HOP_LEN; // 20
+
+        let (mut hubert_sess, ep_used) =
+            build_low_ram_session(&self.hubert_path, self.threads, use_nnapi)?;
+        let hubert_rank = hubert_sess
+            .inputs()
+            .first()
+            .and_then(|o| o.dtype().tensor_shape())
+            .map(|s| s.len())
+            .unwrap_or(3);
+
+        let mut phone_acc: Vec<f32> = Vec::new();
+        let mut detected_dim = 0usize;
+        let mut pos = 0usize;
+
+        while pos < samples_16k.len() {
+            let end = (pos + CORE_SAMPLES).min(samples_16k.len());
+            let core_len = end - pos;
+            let expected_core_frames = (core_len + HOP_LEN / 2) / HOP_LEN;
+
+            let win_len = PAD_SAMPLES + core_len + PAD_SAMPLES;
+            let mut win_buf = vec![0.0f32; win_len];
+
+            let left_avail = pos.min(PAD_SAMPLES);
+            if left_avail > 0 {
+                win_buf[PAD_SAMPLES - left_avail..PAD_SAMPLES]
+                    .copy_from_slice(&samples_16k[pos - left_avail..pos]);
+            }
+            win_buf[PAD_SAMPLES..PAD_SAMPLES + core_len]
+                .copy_from_slice(&samples_16k[pos..end]);
+            let right_avail = (samples_16k.len() - end).min(PAD_SAMPLES);
+            if right_avail > 0 {
+                win_buf[PAD_SAMPLES + core_len..PAD_SAMPLES + core_len + right_avail]
+                    .copy_from_slice(&samples_16k[end..end + right_avail]);
+            }
+
+            let (t50, dim, feats_50hz) = {
+                let outputs = if hubert_rank == 2 {
+                    let src = Tensor::from_array(([1usize, win_buf.len()], win_buf))
+                        .map_err(|e| format!("hubert input(2D): {e}"))?;
+                    hubert_sess
+                        .run(ort::inputs![src])
+                        .map_err(|e| format!("hubert run: {e}"))?
+                } else {
+                    let src = Tensor::from_array(([1usize, 1usize, win_buf.len()], win_buf))
+                        .map_err(|e| format!("hubert input(3D): {e}"))?;
+                    hubert_sess
+                        .run(ort::inputs![src])
+                        .map_err(|e| format!("hubert run: {e}"))?
+                };
+                let (shape, data) = outputs[0]
+                    .try_extract_tensor::<f32>()
+                    .map_err(|e| format!("hubert output: {e}"))?;
+                if shape.len() != 3 {
+                    return Err(format!("unexpected hubert output shape: {:?}", shape));
+                }
+                let t50 = if shape[0] == 1 {
+                    shape[1] as usize
+                } else if shape[1] == 1 {
+                    shape[0] as usize
+                } else {
+                    shape[1] as usize
+                };
+                (t50, shape[2] as usize, data.to_vec())
+            };
+
+            detected_dim = dim;
+            let t100 = t50 * 2;
+            let f_start = PAD_FRAMES_100.min(t100);
+            let f_take = expected_core_frames.min(t100.saturating_sub(f_start));
+            phone_acc.reserve(f_take * dim);
+            for f in f_start..(f_start + f_take) {
+                let src_idx = f / 2;
+                let row = &feats_50hz[src_idx * dim..(src_idx + 1) * dim];
+                phone_acc.extend_from_slice(row);
+            }
+
+            pos = end;
+        }
+
+        drop(hubert_sess);
+        let frames = if detected_dim > 0 {
+            phone_acc.len() / detected_dim
+        } else {
+            0
+        };
+        Ok((frames, detected_dim, phone_acc, ep_used))
+    }
+
+    fn run_voice_pass(
+        &self,
+        total_frames: usize,
+        feat_dim: usize,
+        all_phone: &[f32],
+        all_pitch: &[i64],
+        all_pitchf: &[f32],
+        speaker_id: i64,
+        use_nnapi: bool,
+    ) -> Result<(u32, Vec<f32>, &'static str), String> {
+        // 1.0 s core + 0.12 s context + 40 ms crossfade -> max 128 frames (~50% lower HiFiGAN peak RAM)
+        const GEN_CORE_FRAMES: usize = 100; // 1.0 s
+        const GEN_PAD_FRAMES: usize = 12; // 0.12 s (> 3x HiFiGAN receptive field)
+        const XFADE_FRAMES: usize = 4; // 40 ms smooth overlap
+
+        let (mut voice_sess, ep_used) =
+            build_low_ram_session(&self.voice_path, self.threads, use_nnapi)?;
+        let mut has_pitch = false;
+        let mut has_pitchf = false;
+        for inp in voice_sess.inputs() {
+            let name = inp.name();
+            if name == "pitch" {
+                has_pitch = true;
+            } else if name == "pitchf" {
+                has_pitchf = true;
+            } else if name == "phone" {
+                if let Some(shape) = inp.dtype().tensor_shape() {
+                    if shape.len() == 3 && shape[2] > 0 && shape[2] as usize != feat_dim {
+                        return Err(format!(
+                            "dimensi fitur tidak cocok: ContentVec={} vs model={} (cek RVC v1 256 vs v2 768)",
+                            feat_dim, shape[2]
+                        ));
+                    }
+                }
+            }
+        }
+        let use_f0 = has_pitch && has_pitchf;
+
+        let mut stitched: Vec<f32> = Vec::new();
+        let mut detected_sr: u32 = 40_000;
+        let mut spf: usize = 400;
+        let mut f_pos = 0usize;
+
+        while f_pos < total_frames {
+            let f_end = (f_pos + GEN_CORE_FRAMES).min(total_frames);
+            let xfade_left = if f_pos > 0 { XFADE_FRAMES.min(f_pos) } else { 0 };
+            let core_with_xfade_start = f_pos - xfade_left;
+
+            let ctx_start = core_with_xfade_start.saturating_sub(GEN_PAD_FRAMES);
+            let ctx_end = (f_end + GEN_PAD_FRAMES).min(total_frames);
+            let ctx_len = ctx_end - ctx_start;
+
+            let phone_slice = all_phone[ctx_start * feat_dim..ctx_end * feat_dim].to_vec();
+            let rnd_data = deterministic_gaussian(
+                192 * ctx_len,
+                0x5A45_5853_4849_4101u64.wrapping_add(ctx_start as u64 * 9973),
+            );
+
+            let phone_tensor = Tensor::from_array(([1usize, ctx_len, feat_dim], phone_slice))
+                .map_err(|e| format!("phone tensor: {e}"))?;
+            let len_tensor = Tensor::from_array(([1usize], vec![ctx_len as i64]))
+                .map_err(|e| format!("phone_lengths tensor: {e}"))?;
+            let ds_tensor = Tensor::from_array(([1usize], vec![speaker_id]))
+                .map_err(|e| format!("ds tensor: {e}"))?;
+            let rnd_tensor = Tensor::from_array(([1usize, 192usize, ctx_len], rnd_data))
+                .map_err(|e| format!("rnd tensor: {e}"))?;
+
+            let chunk_audio = {
+                let outputs = if use_f0 {
+                    let pitch_slice = all_pitch[ctx_start..ctx_end].to_vec();
+                    let pitchf_slice = all_pitchf[ctx_start..ctx_end].to_vec();
+                    let pitch_tensor = Tensor::from_array(([1usize, ctx_len], pitch_slice))
+                        .map_err(|e| format!("pitch tensor: {e}"))?;
+                    let pitchf_tensor = Tensor::from_array(([1usize, ctx_len], pitchf_slice))
+                        .map_err(|e| format!("pitchf tensor: {e}"))?;
+                    voice_sess
+                        .run(ort::inputs![
+                            "phone" => phone_tensor,
+                            "phone_lengths" => len_tensor,
+                            "pitch" => pitch_tensor,
+                            "pitchf" => pitchf_tensor,
+                            "ds" => ds_tensor,
+                            "rnd" => rnd_tensor
+                        ])
+                        .map_err(|e| format!("rvc voice run: {e}"))?
+                } else {
+                    voice_sess
+                        .run(ort::inputs![
+                            "phone" => phone_tensor,
+                            "phone_lengths" => len_tensor,
+                            "ds" => ds_tensor,
+                            "rnd" => rnd_tensor
+                        ])
+                        .map_err(|e| format!("rvc voice run(no-f0): {e}"))?
+                };
+                let (_, pcm) = outputs[0]
+                    .try_extract_tensor::<f32>()
+                    .map_err(|e| format!("rvc audio extract: {e}"))?;
+                pcm.to_vec()
+            };
+
+            if f_pos == 0 {
+                let est_spf = chunk_audio.len() as f32 / ctx_len as f32;
+                if est_spf > 440.0 {
+                    spf = 480;
+                    detected_sr = 48_000;
+                } else if est_spf > 360.0 {
+                    spf = 400;
+                    detected_sr = 40_000;
+                } else if est_spf > 280.0 {
+                    spf = 320;
+                    detected_sr = 32_000;
+                } else {
+                    spf = 240;
+                    detected_sr = 24_000;
+                }
+                stitched.reserve(total_frames * spf + spf * 4);
+            }
+
+            let trim_left = (core_with_xfade_start - ctx_start) * spf;
+            let keep_frames = f_end - core_with_xfade_start;
+            let keep_samples = keep_frames * spf;
+            let slice_start = trim_left.min(chunk_audio.len());
+            let slice_end = (slice_start + keep_samples).min(chunk_audio.len());
+            let valid = &chunk_audio[slice_start..slice_end];
+
+            let xfade_samples = (xfade_left * spf).min(stitched.len()).min(valid.len());
+            if xfade_samples > 0 {
+                let base = stitched.len() - xfade_samples;
+                for i in 0..xfade_samples {
+                    let t = i as f32 / xfade_samples as f32;
+                    let w_new = 0.5 - 0.5 * (PI * t).cos();
+                    stitched[base + i] = stitched[base + i] * (1.0 - w_new) + valid[i] * w_new;
+                }
+                stitched.extend_from_slice(&valid[xfade_samples..]);
+            } else {
+                stitched.extend_from_slice(valid);
+            }
+
+            purge_native_heap();
+            f_pos = f_end;
+        }
+
+        drop(voice_sess);
+        Ok((detected_sr, stitched, ep_used))
     }
 
     pub fn convert_16k(
@@ -275,117 +582,72 @@ impl RvcV2Pipeline {
             return Err("rekaman terlalu pendek (< 0.1 dtk)".to_string());
         }
 
-        // Windowed parameters: 2.0 s core + 0.25 s left/right context keeps RAM low & fast
-        const CORE_SAMPLES: usize = 32_000; // 2.0 s @ 16 kHz = 200 frames (100 Hz)
-        const PAD_SAMPLES: usize = 4_000; // 0.25 s @ 16 kHz = 25 frames (100 Hz)
-        const PAD_FRAMES_100: usize = PAD_SAMPLES / HOP_LEN; // 25
+        let rss_start = current_rss_mb();
+        let clip_hash = hash_samples_fnv1a(samples_16k);
+        let cache_hit = self
+            .cache
+            .as_ref()
+            .is_some_and(|c| c.clip_hash == clip_hash && c.clip_len == samples_16k.len());
 
-        // =====================================================================
-        // Phase 1: ContentVec / HuBERT feature extraction (then DROP immediately!)
-        // =====================================================================
-        let (total_frames, feat_dim, all_phone) = {
-            let mut hubert_sess = build_low_ram_session(&self.hubert_path, self.threads)?;
-            let hubert_rank = hubert_sess
-                .inputs()
-                .first()
-                .and_then(|o| o.dtype().tensor_shape())
-                .map(|s| s.len())
-                .unwrap_or(3);
+        let mut hubert_ms = 0u128;
+        let mut f0_ms = 0u128;
+        let mut hubert_ep = "cached";
 
-            let mut phone_acc: Vec<f32> = Vec::new();
-            let mut detected_dim = 0usize;
-            let mut pos = 0usize;
+        if !cache_hit {
+            // Release any prior clip cache + purge Scudo pages before loading HuBERT
+            self.cache = None;
+            purge_native_heap();
 
-            while pos < samples_16k.len() {
-                let end = (pos + CORE_SAMPLES).min(samples_16k.len());
-                let core_len = end - pos;
-                let expected_core_frames = (core_len + HOP_LEN / 2) / HOP_LEN;
-
-                // Build padded window: [PAD_SAMPLES left | core | PAD_SAMPLES right]
-                let win_len = PAD_SAMPLES + core_len + PAD_SAMPLES;
-                let mut win_buf = vec![0.0f32; win_len];
-
-                // Copy left context from actual audio when available
-                let left_avail = pos.min(PAD_SAMPLES);
-                if left_avail > 0 {
-                    win_buf[PAD_SAMPLES - left_avail..PAD_SAMPLES]
-                        .copy_from_slice(&samples_16k[pos - left_avail..pos]);
-                }
-                // Copy core
-                win_buf[PAD_SAMPLES..PAD_SAMPLES + core_len]
-                    .copy_from_slice(&samples_16k[pos..end]);
-                // Copy right context when available
-                let right_avail = (samples_16k.len() - end).min(PAD_SAMPLES);
-                if right_avail > 0 {
-                    win_buf[PAD_SAMPLES + core_len..PAD_SAMPLES + core_len + right_avail]
-                        .copy_from_slice(&samples_16k[end..end + right_avail]);
-                }
-
-                let (t50, dim, feats_50hz) = {
-                    let outputs = if hubert_rank == 2 {
-                        let src = Tensor::from_array(([1usize, win_buf.len()], win_buf))
-                            .map_err(|e| format!("hubert input(2D): {e}"))?;
-                        hubert_sess
-                            .run(ort::inputs![src])
-                            .map_err(|e| format!("hubert run: {e}"))?
-                    } else {
-                        let src = Tensor::from_array(([1usize, 1usize, win_buf.len()], win_buf))
-                            .map_err(|e| format!("hubert input(3D): {e}"))?;
-                        hubert_sess
-                            .run(ort::inputs![src])
-                            .map_err(|e| format!("hubert run: {e}"))?
-                    };
-                    let (shape, data) = outputs[0]
-                        .try_extract_tensor::<f32>()
-                        .map_err(|e| format!("hubert output: {e}"))?;
-                    if shape.len() != 3 {
-                        return Err(format!("unexpected hubert output shape: {:?}", shape));
+            let t_h = Instant::now();
+            let (total_frames, feat_dim, all_phone, ep_used) =
+                match self.run_hubert_pass(samples_16k, self.use_nnapi) {
+                    Ok(res) => res,
+                    Err(_) if self.use_nnapi => {
+                        // Safe automatic fallback to CPU NEON if NNAPI HAL rejects HuBERT graph
+                        purge_native_heap();
+                        self.run_hubert_pass(samples_16k, false)?
                     }
-                    let t50 = if shape[0] == 1 {
-                        shape[1] as usize
-                    } else if shape[1] == 1 {
-                        shape[0] as usize
-                    } else {
-                        shape[1] as usize
-                    };
-                    (t50, shape[2] as usize, data.to_vec())
+                    Err(e) => {
+                        purge_native_heap();
+                        return Err(e);
+                    }
                 };
+            hubert_ms = t_h.elapsed().as_millis();
+            hubert_ep = ep_used;
 
-                detected_dim = dim;
-                let t100 = t50 * 2;
-                let f_start = PAD_FRAMES_100.min(t100);
-                let f_take = expected_core_frames.min(t100.saturating_sub(f_start));
-                phone_acc.reserve(f_take * dim);
-                for f in f_start..(f_start + f_take) {
-                    let src_idx = f / 2;
-                    let row = &feats_50hz[src_idx * dim..(src_idx + 1) * dim];
-                    phone_acc.extend_from_slice(row);
-                }
+            // Immediately return freed HuBERT pages to Linux kernel before opening Voice model!
+            purge_native_heap();
 
-                pos = end;
+            if total_frames < 4 || feat_dim == 0 {
+                return Err("ekstraksi fitur ContentVec kosong".to_string());
             }
 
-            // hubert_sess is dropped right here at block exit, freeing ~500MB-1GB RAM!
-            let frames = if detected_dim > 0 {
-                phone_acc.len() / detected_dim
-            } else {
-                0
-            };
-            (frames, detected_dim, phone_acc)
-        };
+            let t_f0 = Instant::now();
+            let raw_f0 = estimate_f0_yin_16k(samples_16k, total_frames);
+            f0_ms = t_f0.elapsed().as_millis();
 
-        if total_frames < 4 || feat_dim == 0 {
-            return Err("ekstraksi fitur ContentVec kosong".to_string());
+            self.cache = Some(CachedFeatures {
+                clip_hash,
+                clip_len: samples_16k.len(),
+                total_frames,
+                feat_dim,
+                all_phone,
+                raw_f0,
+            });
         }
 
-        // =====================================================================
-        // Phase 2: Pure-Rust YIN F0 extraction @ 100 Hz + semitone shift
-        // =====================================================================
-        let raw_f0 = estimate_f0_yin_16k(samples_16k, total_frames);
+        let rss_mid = current_rss_mb();
+        let cached = self
+            .cache
+            .as_ref()
+            .ok_or_else(|| "internal cache missing".to_string())?;
+        let total_frames = cached.total_frames;
+        let feat_dim = cached.feat_dim;
+
         let pitch_mult = 2.0f32.powf(f0_up_key / 12.0);
         let mut all_pitchf = Vec::with_capacity(total_frames);
         let mut all_pitch = Vec::with_capacity(total_frames);
-        for &f in &raw_f0 {
+        for &f in &cached.raw_f0 {
             let shifted = if f > 0.0 {
                 (f * pitch_mult).clamp(50.0, 1100.0)
             } else {
@@ -395,144 +657,50 @@ impl RvcV2Pipeline {
             all_pitch.push(quantize_f0_rvc(shifted));
         }
 
-        // =====================================================================
-        // Phase 3: Windowed RVC v2 Generator (2.0 s core + 0.25 s pad + crossfade)
-        // =====================================================================
-        const GEN_CORE_FRAMES: usize = 200; // 2.0 s
-        const GEN_PAD_FRAMES: usize = 25; // 0.25 s context each side
-        const XFADE_FRAMES: usize = 4; // 40 ms smooth overlap between windows
-
-        let (model_sr, full_raw_audio) = {
-            let mut voice_sess = build_low_ram_session(&self.voice_path, self.threads)?;
-            let mut has_pitch = false;
-            let mut has_pitchf = false;
-            for inp in voice_sess.inputs() {
-                let name = inp.name();
-                if name == "pitch" {
-                    has_pitch = true;
-                } else if name == "pitchf" {
-                    has_pitchf = true;
-                } else if name == "phone" {
-                    if let Some(shape) = inp.dtype().tensor_shape() {
-                        if shape.len() == 3 && shape[2] > 0 && shape[2] as usize != feat_dim {
-                            return Err(format!(
-                                "dimensi fitur tidak cocok: ContentVec={} vs model={} (cek RVC v1 256 vs v2 768)",
-                                feat_dim, shape[2]
-                            ));
-                        }
-                    }
-                }
+        let t_v = Instant::now();
+        let (model_sr, full_raw_audio, voice_ep) = match self.run_voice_pass(
+            total_frames,
+            feat_dim,
+            &cached.all_phone,
+            &all_pitch,
+            &all_pitchf,
+            speaker_id,
+            self.use_nnapi,
+        ) {
+            Ok(res) => res,
+            Err(_) if self.use_nnapi => {
+                // Safe automatic fallback to CPU NEON if NNAPI HAL rejects HiFiGAN/ConvTranspose1d
+                purge_native_heap();
+                self.run_voice_pass(
+                    total_frames,
+                    feat_dim,
+                    &cached.all_phone,
+                    &all_pitch,
+                    &all_pitchf,
+                    speaker_id,
+                    false,
+                )?
             }
-            let use_f0 = has_pitch && has_pitchf;
-
-            let mut stitched: Vec<f32> = Vec::new();
-            let mut detected_sr: u32 = 40_000;
-            let mut spf: usize = 400; // samples per 10ms frame
-            let mut f_pos = 0usize;
-
-            while f_pos < total_frames {
-                let f_end = (f_pos + GEN_CORE_FRAMES).min(total_frames);
-                let xfade_left = if f_pos > 0 { XFADE_FRAMES.min(f_pos) } else { 0 };
-                let core_with_xfade_start = f_pos - xfade_left;
-
-                let ctx_start = core_with_xfade_start.saturating_sub(GEN_PAD_FRAMES);
-                let ctx_end = (f_end + GEN_PAD_FRAMES).min(total_frames);
-                let ctx_len = ctx_end - ctx_start;
-
-                let phone_slice =
-                    all_phone[ctx_start * feat_dim..ctx_end * feat_dim].to_vec();
-                let rnd_data = deterministic_gaussian(
-                    192 * ctx_len,
-                    0x5A45_5853_4849_4101u64.wrapping_add(ctx_start as u64 * 9973),
-                );
-
-                let phone_tensor = Tensor::from_array(([1usize, ctx_len, feat_dim], phone_slice))
-                    .map_err(|e| format!("phone tensor: {e}"))?;
-                let len_tensor = Tensor::from_array(([1usize], vec![ctx_len as i64]))
-                    .map_err(|e| format!("phone_lengths tensor: {e}"))?;
-                let ds_tensor = Tensor::from_array(([1usize], vec![speaker_id]))
-                    .map_err(|e| format!("ds tensor: {e}"))?;
-                let rnd_tensor = Tensor::from_array(([1usize, 192usize, ctx_len], rnd_data))
-                    .map_err(|e| format!("rnd tensor: {e}"))?;
-
-                let chunk_audio = {
-                    let outputs = if use_f0 {
-                        let pitch_slice = all_pitch[ctx_start..ctx_end].to_vec();
-                        let pitchf_slice = all_pitchf[ctx_start..ctx_end].to_vec();
-                        let pitch_tensor = Tensor::from_array(([1usize, ctx_len], pitch_slice))
-                            .map_err(|e| format!("pitch tensor: {e}"))?;
-                        let pitchf_tensor = Tensor::from_array(([1usize, ctx_len], pitchf_slice))
-                            .map_err(|e| format!("pitchf tensor: {e}"))?;
-                        voice_sess
-                            .run(ort::inputs![
-                                "phone" => phone_tensor,
-                                "phone_lengths" => len_tensor,
-                                "pitch" => pitch_tensor,
-                                "pitchf" => pitchf_tensor,
-                                "ds" => ds_tensor,
-                                "rnd" => rnd_tensor
-                            ])
-                            .map_err(|e| format!("rvc voice run: {e}"))?
-                    } else {
-                        voice_sess
-                            .run(ort::inputs![
-                                "phone" => phone_tensor,
-                                "phone_lengths" => len_tensor,
-                                "ds" => ds_tensor,
-                                "rnd" => rnd_tensor
-                            ])
-                            .map_err(|e| format!("rvc voice run(no-f0): {e}"))?
-                    };
-                    let (_, pcm) = outputs[0]
-                        .try_extract_tensor::<f32>()
-                        .map_err(|e| format!("rvc audio extract: {e}"))?;
-                    pcm.to_vec()
-                };
-
-                if f_pos == 0 {
-                    // Auto-detect generator sample rate from samples-per-10ms-frame
-                    let est_spf = chunk_audio.len() as f32 / ctx_len as f32;
-                    if est_spf > 440.0 {
-                        spf = 480;
-                        detected_sr = 48_000;
-                    } else if est_spf > 360.0 {
-                        spf = 400;
-                        detected_sr = 40_000;
-                    } else if est_spf > 280.0 {
-                        spf = 320;
-                        detected_sr = 32_000;
-                    } else {
-                        spf = 240;
-                        detected_sr = 24_000;
-                    }
-                    stitched.reserve(total_frames * spf + spf * 4);
-                }
-
-                let trim_left = (core_with_xfade_start - ctx_start) * spf;
-                let keep_frames = f_end - core_with_xfade_start;
-                let keep_samples = keep_frames * spf;
-                let slice_start = trim_left.min(chunk_audio.len());
-                let slice_end = (slice_start + keep_samples).min(chunk_audio.len());
-                let valid = &chunk_audio[slice_start..slice_end];
-
-                let xfade_samples = (xfade_left * spf).min(stitched.len()).min(valid.len());
-                if xfade_samples > 0 {
-                    let base = stitched.len() - xfade_samples;
-                    for i in 0..xfade_samples {
-                        let t = i as f32 / xfade_samples as f32;
-                        let w_new = 0.5 - 0.5 * (PI * t).cos();
-                        stitched[base + i] = stitched[base + i] * (1.0 - w_new) + valid[i] * w_new;
-                    }
-                    stitched.extend_from_slice(&valid[xfade_samples..]);
-                } else {
-                    stitched.extend_from_slice(valid);
-                }
-
-                f_pos = f_end;
+            Err(e) => {
+                purge_native_heap();
+                return Err(e);
             }
-            // voice_sess dropped here!
-            (detected_sr, stitched)
         };
+        let voice_ms = t_v.elapsed().as_millis();
+
+        // Purge freed Voice session pages right away so the NEXT recording starts with low RSS!
+        purge_native_heap();
+        let rss_end = current_rss_mb();
+
+        self.last_profile = format!(
+            "HuBERT[{hubert_ep}]:{:.2}s | F0:{}ms | Voice[{voice_ep}]:{:.2}s | RSS:{}->{}->{}MB",
+            hubert_ms as f32 / 1000.0,
+            f0_ms,
+            voice_ms as f32 / 1000.0,
+            rss_start,
+            rss_mid,
+            rss_end
+        );
 
         if model_sr == target_out_sr {
             Ok(full_raw_audio)
@@ -557,27 +725,33 @@ pub fn quantize_f0_rvc(f0_hz: f32) -> i64 {
     q.round().clamp(1.0, 255.0) as i64
 }
 
-/// Fast, self-contained YIN fundamental frequency (F0) tracker at 16 kHz / 10 ms hop (`160` samples).
+/// Fast 2x-decimated (8 kHz internal) YIN F0 tracker at 16 kHz / 10 ms hop (~4x faster than 16 kHz YIN).
 pub fn estimate_f0_yin_16k(samples: &[f32], num_frames: usize) -> Vec<f32> {
-    const SR: f32 = FRONTEND_SR as f32;
-    const WIN: usize = 640; // 40 ms window supports down to ~50 Hz
+    const SR_8K: f32 = (FRONTEND_SR / 2) as f32; // 8000 Hz
+    const HOP_8K: usize = HOP_LEN / 2; // 80 samples = 10 ms
+    const WIN: usize = 320; // 40 ms window supports down to ~50 Hz
     const HALF_WIN: usize = WIN / 2;
-    const TAU_MIN: usize = 14; // ~1142 Hz
-    const TAU_MAX: usize = 320; // 50 Hz
+    const TAU_MIN: usize = 7; // ~1142 Hz
+    const TAU_MAX: usize = 160; // 50 Hz
     const YIN_THRESH: f32 = 0.18;
+
+    let mut s8 = Vec::with_capacity(samples.len() / 2);
+    for pair in samples.chunks_exact(2) {
+        s8.push(0.5 * (pair[0] + pair[1]));
+    }
 
     let mut raw = vec![0.0f32; num_frames];
     let mut diff = [0.0f32; TAU_MAX + 1];
     let mut cmnd = [0.0f32; TAU_MAX + 1];
 
     for (frame_idx, slot) in raw.iter_mut().enumerate() {
-        let center = frame_idx * HOP_LEN + HOP_LEN / 2;
+        let center = frame_idx * HOP_8K + HOP_8K / 2;
         let start = center.saturating_sub(HALF_WIN);
-        if start + WIN > samples.len() {
+        if start + WIN > s8.len() {
             *slot = 0.0;
             continue;
         }
-        let seg = &samples[start..start + WIN];
+        let seg = &s8[start..start + WIN];
 
         let energy: f32 = seg.iter().map(|&x| x * x).sum::<f32>() / WIN as f32;
         if energy < 1e-5 {
@@ -638,7 +812,7 @@ pub fn estimate_f0_yin_16k(samples: &[f32], num_frames: usize) -> Vec<f32> {
             best_tau as f32
         };
 
-        let f0 = SR / refined.max(1.0);
+        let f0 = SR_8K / refined.max(1.0);
         *slot = if (50.0..=1100.0).contains(&f0) { f0 } else { 0.0 };
     }
 
@@ -696,12 +870,13 @@ impl Track3Pipeline {
         vocoder_istft: &Path,
         speaker_encoder: Option<&Path>,
         threads: usize,
+        use_nnapi: bool,
     ) -> Result<Self, String> {
-        let content_sess = build_low_ram_session(content_encoder, threads)?;
-        let acoustic_sess = build_low_ram_session(acoustic_f0, threads)?;
-        let vocoder_sess = build_low_ram_session(vocoder_istft, threads)?;
+        let (content_sess, _) = build_low_ram_session(content_encoder, threads, use_nnapi)?;
+        let (acoustic_sess, _) = build_low_ram_session(acoustic_f0, threads, use_nnapi)?;
+        let (vocoder_sess, _) = build_low_ram_session(vocoder_istft, threads, use_nnapi)?;
         let speaker_sess = match speaker_encoder {
-            Some(p) if p.exists() => Some(build_low_ram_session(p, threads)?),
+            Some(p) if p.exists() => Some(build_low_ram_session(p, threads, use_nnapi)?.0),
             _ => None,
         };
         Ok(Self {
@@ -846,28 +1021,103 @@ impl Track3Pipeline {
     }
 }
 
-/// Builds a mobile-friendly ONNX Runtime session minimizing peak RAM on Android.
-fn build_low_ram_session(model_path: &Path, num_threads: usize) -> Result<Session, String> {
+/// Immediately return freed native heap pages back to the Linux kernel on Android Bionic/Scudo
+/// so sequential ONNX session drops do not accumulate stale RSS across recordings.
+#[cfg(target_os = "android")]
+fn purge_native_heap() {
+    unsafe extern "C" {
+        fn mallopt(option: i32, value: i32) -> i32;
+    }
+    const M_PURGE: i32 = -101;
+    const M_PURGE_ALL: i32 = -104;
+    unsafe {
+        if mallopt(M_PURGE_ALL, 0) == 0 {
+            let _ = mallopt(M_PURGE, 0);
+        }
+    }
+}
+
+#[cfg(not(target_os = "android"))]
+fn purge_native_heap() {}
+
+fn current_rss_mb() -> u64 {
+    let Ok(status) = fs::read_to_string("/proc/self/status") else {
+        return 0;
+    };
+    for line in status.lines() {
+        if let Some(rest) = line.strip_prefix("VmRSS:") {
+            if let Some(kb_str) = rest.split_whitespace().next() {
+                if let Ok(kb) = kb_str.parse::<u64>() {
+                    return kb / 1024;
+                }
+            }
+        }
+    }
+    0
+}
+
+fn build_session_with_ep(
+    model_path: &Path,
+    num_threads: usize,
+    enable_nnapi: bool,
+) -> Result<Session, String> {
     let env = ort_environment()?;
-    Session::builder(env)
+    let mut builder = Session::builder(env)
         .map_err(|e| format!("session builder: {e}"))?
-        .with_optimization_level(GraphOptimizationLevel::Level2)
+        .with_optimization_level(GraphOptimizationLevel::Level1)
         .map_err(|e| format!("opt level: {e}"))?
         .with_memory_pattern(false)
         .map_err(|e| format!("memory pattern: {e}"))?
         .with_parallel_execution(false)
         .map_err(|e| format!("parallel exec: {e}"))?
+        .with_device_allocated_initializers()
+        .map_err(|e| format!("device initializers: {e}"))?
+        .with_approximate_gelu()
+        .map_err(|e| format!("approx gelu: {e}"))?
+        .with_flush_to_zero()
+        .map_err(|e| format!("flush to zero: {e}"))?
+        .with_config_entry("session.intra_op.allow_spinning", "0")
+        .map_err(|e| format!("allow_spinning: {e}"))?
         .with_intra_threads(num_threads)
         .map_err(|e| format!("intra threads: {e}"))?
         .with_inter_threads(1)
-        .map_err(|e| format!("inter threads: {e}"))?
-        // Use ARM64 NEON/MLAS CPU EP directly: ORT 1.20.0 XNNPACK EP has a bug in Gemm
-        // where dynamic dim(0) is frozen to M_=1, breaking Transformer out_proj reshapes,
-        // and CPU EP also avoids duplicating pre-packed XNNPACK weight caches in RAM.
-        .with_execution_providers([CPU::default().build()])
-        .map_err(|e| format!("execution providers: {e}"))?
+        .map_err(|e| format!("inter threads: {e}"))?;
+
+    builder = if enable_nnapi {
+        // Offload supported ops to Android GPU/NPU in FP16; unsupported ops fall back to ORT MLAS CPU.
+        builder
+            .with_execution_providers([
+                NNAPI::default().with_fp16(true).with_disable_cpu(true).build(),
+                CPU::default().build(),
+            ])
+            .map_err(|e| format!("nnapi+cpu ep: {e}"))?
+    } else {
+        // ARM64 NEON/MLAS CPU EP (avoids ORT 1.20.0 XNNPACK dynamic Gemm M_=1 bug).
+        builder
+            .with_execution_providers([CPU::default().build()])
+            .map_err(|e| format!("cpu ep: {e}"))?
+    };
+
+    builder
         .commit_from_file(model_path)
         .map_err(|e| format!("load '{}': {e}", model_path.display()))
+}
+
+/// Builds a mobile-friendly ONNX Runtime session minimizing peak RAM on Android,
+/// optionally accelerating via Android NNAPI (GPU/NPU FP16) with safe fallback to CPU NEON.
+fn build_low_ram_session(
+    model_path: &Path,
+    num_threads: usize,
+    use_nnapi: bool,
+) -> Result<(Session, &'static str), String> {
+    if use_nnapi {
+        if let Ok(sess) = build_session_with_ep(model_path, num_threads, true) {
+            return Ok((sess, "NNAPI"));
+        }
+        purge_native_heap();
+    }
+    let sess = build_session_with_ep(model_path, num_threads, false)?;
+    Ok((sess, "CPU"))
 }
 
 #[cfg(test)]

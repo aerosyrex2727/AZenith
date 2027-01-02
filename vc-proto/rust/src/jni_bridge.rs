@@ -246,6 +246,33 @@ pub extern "system" fn Java_com_azenith_vcproto_NativeVcEngine_nativeProcessClip
 }
 
 #[unsafe(no_mangle)]
+pub extern "system" fn Java_com_azenith_vcproto_NativeVcEngine_nativeSetUseNnapi(
+    _env: JNIEnv,
+    _class: JClass,
+    handle: jlong,
+    enabled: jboolean,
+) {
+    if let Some(eng) = unsafe { (handle as *mut VcEngine).as_mut() } {
+        eng.set_use_nnapi(enabled != JNI_FALSE);
+    }
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_com_azenith_vcproto_NativeVcEngine_nativeGetLastProfile(
+    env: JNIEnv,
+    _class: JClass,
+    handle: jlong,
+) -> jstring {
+    let msg = match unsafe { (handle as *mut VcEngine).as_ref() } {
+        Some(eng) => eng.last_profile(),
+        None => "",
+    };
+    env.new_string(msg)
+        .map(|s| s.into_raw())
+        .unwrap_or(std::ptr::null_mut())
+}
+
+#[unsafe(no_mangle)]
 pub extern "system" fn Java_com_azenith_vcproto_NativeVcEngine_nativeGetLastError(
     env: JNIEnv,
     _class: JClass,

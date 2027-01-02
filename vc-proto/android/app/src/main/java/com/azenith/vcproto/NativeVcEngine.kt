@@ -49,6 +49,15 @@ class NativeVcEngine(
         }
     }
 
+    fun setUseNnapi(enabled: Boolean) {
+        if (handle != 0L) nativeSetUseNnapi(handle, enabled)
+    }
+
+    fun getLastProfile(): String {
+        if (handle == 0L) return ""
+        return nativeGetLastProfile(handle)
+    }
+
     fun loadOnnxDir(dirPath: String, numThreads: Int = 2): String {
         if (handle == 0L) return "ERR: released"
         return nativeLoadOnnxDir(handle, dirPath, numThreads)
@@ -168,6 +177,12 @@ class NativeVcEngine(
             handle: Long,
             input: ShortArray,
         ): ShortArray?
+
+        @JvmStatic
+        private external fun nativeSetUseNnapi(handle: Long, enabled: Boolean)
+
+        @JvmStatic
+        private external fun nativeGetLastProfile(handle: Long): String
 
         @JvmStatic
         private external fun nativeGetLastError(handle: Long): String

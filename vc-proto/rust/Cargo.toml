@@ -14,7 +14,7 @@ name = "vc-cli"
 path = "src/bin/vc_cli.rs"
 
 [dependencies]
-ort = { version = "2.0.0-rc.15", default-features = false, features = ["std", "load-dynamic", "xnnpack", "api-20"] }
+ort = { version = "2.0.0-rc.15", default-features = false, features = ["std", "load-dynamic", "nnapi", "api-20"] }
 jni = "0.21"
 
 [profile.dev.build-override]

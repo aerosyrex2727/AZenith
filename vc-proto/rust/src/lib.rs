@@ -74,7 +74,9 @@ pub struct VcEngine {
     scratch_f32: Vec<f32>,
     stats: EngineStats,
     rtf_ema: f32,
+    use_nnapi: bool,
     last_error: String,
+    last_profile: String,
 }
 
 impl VcEngine {
@@ -99,12 +101,25 @@ impl VcEngine {
                 ..Default::default()
             },
             rtf_ema: 0.0,
+            use_nnapi: false,
             last_error: String::new(),
+            last_profile: String::new(),
         }
     }
 
     pub fn last_error(&self) -> &str {
         &self.last_error
+    }
+
+    pub fn last_profile(&self) -> &str {
+        &self.last_profile
+    }
+
+    pub fn set_use_nnapi(&mut self, enabled: bool) {
+        self.use_nnapi = enabled;
+        if let Some(pipe) = self.neural.as_mut() {
+            pipe.set_use_nnapi(enabled);
+        }
     }
 
     pub fn set_last_error(&mut self, msg: String) {
@@ -137,7 +152,7 @@ impl VcEngine {
     }
 
     pub fn load_onnx_dir(&mut self, dir: &Path, num_threads: usize) -> Result<String, String> {
-        let mut pipe = NeuralPipeline::load_from_dir(dir, num_threads)?;
+        let mut pipe = NeuralPipeline::load_from_dir(dir, num_threads, self.use_nnapi)?;
         pipe.set_f0_up_key(self.dsp.params().pitch_semitones);
         let desc = pipe.description().to_string();
         self.neural = Some(pipe);
@@ -221,7 +236,9 @@ impl VcEngine {
                     .neural
                     .as_mut()
                     .ok_or_else(|| "neural pipeline not loaded".to_string())?;
-                pipe.forward_utterance_16k(&in_16k, self.out_sr)?
+                let res = pipe.forward_utterance_16k(&in_16k, self.out_sr)?;
+                self.last_profile = pipe.last_profile().to_string();
+                res
             }
         };
 

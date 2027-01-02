@@ -110,6 +110,12 @@ class VoiceClipController(
                     System.arraycopy(c, 0, merged, offset, c.size)
                     offset += c.size
                 }
+                chunks.clear()
+                runCatching { recorder.stop() }
+                runCatching { recorder.release() }
+                recorder = null
+                recording.set(false)
+
                 rawClip = merged
                 processedClip = null
                 runCatching { writeWav(File(outputDir, "clip_raw.wav"), merged, recordSampleRate) }
@@ -133,7 +139,7 @@ class VoiceClipController(
 
     fun processRecordedClip(
         onStart: () -> Unit,
-        onComplete: (VcEngineStats, Float, String) -> Unit,
+        onComplete: (VcEngineStats, Float, String, String) -> Unit,
         onError: (String) -> Unit,
     ) {
         val input = rawClip
@@ -158,9 +164,10 @@ class VoiceClipController(
                     val outFile = File(outputDir, "clip_processed.wav")
                     runCatching { writeWav(outFile, out, outputSampleRate) }
                     val stats = engine.readStats()
+                    val profile = engine.getLastProfile()
                     val durSec = out.size.toFloat() / outputSampleRate.toFloat()
-                    Log.i("AZenithVC", "processRecordedClip done: out=${out.size} samples, ${stats.lastProcessUs / 1000f}ms, rtf=${stats.avgRtf}")
-                    onComplete(stats, durSec, outFile.absolutePath)
+                    Log.i("AZenithVC", "processRecordedClip done: out=${out.size} samples, ${stats.lastProcessUs / 1000f}ms, rtf=${stats.avgRtf}, $profile")
+                    onComplete(stats, durSec, outFile.absolutePath, profile)
                 }
             } catch (t: Throwable) {
                 Log.e("AZenithVC", "processRecordedClip exception", t)

@@ -55,6 +55,7 @@ import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Slider
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -70,6 +71,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
@@ -191,6 +193,8 @@ private fun VcProtoScreen(
     var formant by remember { mutableFloatStateOf(0.55f) }
     var robotHz by remember { mutableFloatStateOf(0f) }
     var onnxStatus by remember { mutableStateOf("ORT: $ortInitStatus | Model belum dimuat") }
+    var useNnapi by remember { mutableStateOf(false) }
+    var lastProfile by remember { mutableStateOf("") }
     var stats by remember { mutableStateOf(VcEngineStats()) }
 
     fun syncParams() {
@@ -218,18 +222,20 @@ private fun VcProtoScreen(
                     clipStatus = "Memproses suara di Rust (Formant DSP / ONNX)..."
                 }
             },
-            onComplete = { st, durSec, _ ->
+            onComplete = { st, durSec, _, profile ->
                 onUi {
                     isProcessing = false
                     hasProcessed = true
                     stats = st
-                    clipStatus = String.format(
+                    lastProfile = profile
+                    val base = String.format(
                         Locale.US,
                         "Selesai! Klip %.1f dtk diproses dalam %.1f ms (RTF %.4f)",
                         durSec,
                         st.lastProcessUs / 1000f,
                         st.avgRtf,
                     )
+                    clipStatus = if (profile.isNotBlank()) "$base\n$profile" else base
                 }
             },
             onError = { err ->
@@ -629,12 +635,33 @@ private fun VcProtoScreen(
                         modifier = Modifier.padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Text("Neural ONNX (RVC v2 / Track 3, CPU NEON)", style = MaterialTheme.typography.titleSmall)
+                        Text("Neural ONNX (RVC v2 / Track 3, CPU NEON / NNAPI)", style = MaterialTheme.typography.titleSmall)
                         Text(
                             text = onnxStatus,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("Akselerasi GPU/NPU (NNAPI FP16)", style = MaterialTheme.typography.bodyMedium)
+                                Text(
+                                    text = "Opsional; otomatis fallback ke CPU NEON jika driver menolak.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            Switch(
+                                checked = useNnapi,
+                                onCheckedChange = { checked ->
+                                    useNnapi = checked
+                                    engine?.setUseNnapi(checked)
+                                },
+                            )
+                        }
                         Text(
                             text = "Taruh 2 file RVC v2 ONNX di folder:\n$modelDirPath\n1) vec-768-layer-12.onnx (ContentVec)\n2) voice.onnx (model suara cewek RVC v2)\nTips cowok->cewek: pilih preset RVC Female (+12 st).",
                             style = MaterialTheme.typography.bodySmall,
@@ -695,15 +722,23 @@ private fun VcProtoScreen(
                             else -> "Unknown"
                         }
                         Text(
-                            text = String.format(
-                                Locale.US,
-                                "Active: %s | Neural: %s\nRuns: %d | Last: %.1f ms | RTF: %.4f",
-                                modeName,
-                                if (stats.neuralLoaded) "Loaded" else "Fallback",
-                                stats.chunksProcessed,
-                                stats.lastProcessUs / 1000f,
-                                stats.avgRtf,
-                            ),
+                            text = buildString {
+                                append(
+                                    String.format(
+                                        Locale.US,
+                                        "Active: %s | Neural: %s\nRuns: %d | Last: %.1f ms | RTF: %.4f",
+                                        modeName,
+                                        if (stats.neuralLoaded) "Loaded" else "Fallback",
+                                        stats.chunksProcessed,
+                                        stats.lastProcessUs / 1000f,
+                                        stats.avgRtf,
+                                    ),
+                                )
+                                if (lastProfile.isNotBlank()) {
+                                    append("\n")
+                                    append(lastProfile)
+                                }
+                            },
                             style = MaterialTheme.typography.bodySmall,
                             fontFamily = FontFamily.Monospace,
                         )
