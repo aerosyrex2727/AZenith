@@ -112,17 +112,23 @@ impl VcEngine {
 
     pub fn set_dsp_params(&mut self, params: DspParams) {
         self.dsp.set_params(params);
+        if let Some(pipe) = self.neural.as_mut() {
+            pipe.set_f0_up_key(params.pitch_semitones);
+        }
     }
 
     pub fn set_dsp_preset(&mut self, preset_id: u32) {
-        self.dsp.set_params(DspParams::preset(preset_id));
+        let p = DspParams::preset(preset_id);
+        self.set_dsp_params(p);
     }
 
-    pub fn load_onnx_dir(&mut self, dir: &Path, num_threads: usize) -> Result<(), String> {
-        let pipe = NeuralPipeline::load_from_dir(dir, num_threads)?;
+    pub fn load_onnx_dir(&mut self, dir: &Path, num_threads: usize) -> Result<String, String> {
+        let mut pipe = NeuralPipeline::load_from_dir(dir, num_threads)?;
+        pipe.set_f0_up_key(self.dsp.params().pitch_semitones);
+        let desc = pipe.description().to_string();
         self.neural = Some(pipe);
         self.stats.neural_loaded = true;
-        Ok(())
+        Ok(desc)
     }
 
     pub fn load_speaker_file(&mut self, path: &Path) -> Result<String, String> {
@@ -172,8 +178,27 @@ impl VcEngine {
         self.stats.active_mode = effective_mode as u32;
 
         let out_f32 = match effective_mode {
-            VcMode::Bypass => in_f32,
-            VcMode::Dsp => self.dsp.process_clip_offline(&in_f32),
+            VcMode::Bypass => {
+                if self.in_sr == self.out_sr {
+                    in_f32
+                } else {
+                    let mut res = StreamingResampler::new(self.in_sr, self.out_sr);
+                    let mut out = Vec::new();
+                    res.process(&in_f32, &mut out);
+                    out
+                }
+            }
+            VcMode::Dsp => {
+                let processed = self.dsp.process_clip_offline(&in_f32);
+                if self.in_sr == self.out_sr {
+                    processed
+                } else {
+                    let mut res = StreamingResampler::new(self.in_sr, self.out_sr);
+                    let mut out = Vec::new();
+                    res.process(&processed, &mut out);
+                    out
+                }
+            }
             VcMode::NeuralOnnx => {
                 let mut res_in = StreamingResampler::new(self.in_sr, FRONTEND_SR);
                 let mut in_16k = Vec::new();
@@ -182,11 +207,7 @@ impl VcEngine {
                     .neural
                     .as_mut()
                     .ok_or_else(|| "neural pipeline not loaded".to_string())?;
-                let out_24k = pipe.forward_utterance_16k(&in_16k)?;
-                let mut res_out = StreamingResampler::new(VOCODER_SR, self.out_sr);
-                let mut resampled = Vec::new();
-                res_out.process(&out_24k, &mut resampled);
-                resampled
+                pipe.forward_utterance_16k(&in_16k, self.out_sr)?
             }
         };
 
@@ -222,8 +243,15 @@ impl VcEngine {
         }
 
         let effective_mode = match self.mode {
-            VcMode::NeuralOnnx if self.neural.is_some() => VcMode::NeuralOnnx,
-            VcMode::NeuralOnnx => VcMode::Dsp, // graceful fallback when ONNX models not loaded
+            VcMode::NeuralOnnx
+                if self
+                    .neural
+                    .as_ref()
+                    .is_some_and(|p| p.is_streaming_capable()) =>
+            {
+                VcMode::NeuralOnnx
+            }
+            VcMode::NeuralOnnx => VcMode::Dsp, // graceful fallback when streaming ONNX not loaded
             other => other,
         };
         self.stats.active_mode = effective_mode as u32;

@@ -32,7 +32,8 @@ import java.util.concurrent.atomic.AtomicBoolean
 class VoiceClipController(
     private val engine: NativeVcEngine,
     private val outputDir: File,
-    private val sampleRate: Int = 16_000,
+    private val recordSampleRate: Int = 16_000,
+    private val outputSampleRate: Int = 24_000,
 ) {
     private val recording = AtomicBoolean(false)
     private val playing = AtomicBoolean(false)
@@ -65,9 +66,9 @@ class VoiceClipController(
 
         val thread = Thread({
             Process.setThreadPriority(Process.THREAD_PRIORITY_AUDIO)
-            val chunkSamples = (sampleRate / 20).coerceAtLeast(800) // 50 ms
+            val chunkSamples = (recordSampleRate / 20).coerceAtLeast(800) // 50 ms
             val minBuf = AudioRecord.getMinBufferSize(
-                sampleRate,
+                recordSampleRate,
                 AudioFormat.CHANNEL_IN_MONO,
                 AudioFormat.ENCODING_PCM_16BIT,
             ).coerceAtLeast(chunkSamples * 4)
@@ -76,7 +77,7 @@ class VoiceClipController(
             try {
                 recorder = AudioRecord(
                     MediaRecorder.AudioSource.MIC,
-                    sampleRate,
+                    recordSampleRate,
                     AudioFormat.CHANNEL_IN_MONO,
                     AudioFormat.ENCODING_PCM_16BIT,
                     minBuf,
@@ -87,7 +88,7 @@ class VoiceClipController(
                     return@Thread
                 }
 
-                val maxSamples = sampleRate * 30 // cap 30 seconds for safe prototype RAM
+                val maxSamples = recordSampleRate * 30 // cap 30 seconds for safe prototype RAM
                 val chunks = ArrayList<ShortArray>()
                 var totalSamples = 0
                 val buf = ShortArray(chunkSamples)
@@ -98,7 +99,7 @@ class VoiceClipController(
                     if (read > 0) {
                         chunks.add(buf.copyOf(read))
                         totalSamples += read
-                        onDurationUpdate(totalSamples.toFloat() / sampleRate.toFloat())
+                        onDurationUpdate(totalSamples.toFloat() / recordSampleRate.toFloat())
                     }
                 }
 
@@ -110,7 +111,7 @@ class VoiceClipController(
                 }
                 rawClip = merged
                 processedClip = null
-                runCatching { writeWav(File(outputDir, "clip_raw.wav"), merged, sampleRate) }
+                runCatching { writeWav(File(outputDir, "clip_raw.wav"), merged, recordSampleRate) }
                 onFinishedRaw(totalSamples)
             } catch (t: Throwable) {
                 onError(t.message ?: t.javaClass.simpleName)
@@ -151,9 +152,9 @@ class VoiceClipController(
                 } else {
                     processedClip = out
                     val outFile = File(outputDir, "clip_processed.wav")
-                    runCatching { writeWav(outFile, out, sampleRate) }
+                    runCatching { writeWav(outFile, out, outputSampleRate) }
                     val stats = engine.readStats()
-                    val durSec = out.size.toFloat() / sampleRate.toFloat()
+                    val durSec = out.size.toFloat() / outputSampleRate.toFloat()
                     onComplete(stats, durSec, outFile.absolutePath)
                 }
             } catch (t: Throwable) {
@@ -170,7 +171,7 @@ class VoiceClipController(
             onError("Belum ada hasil suara untuk diputar")
             return
         }
-        playClip(clip, onStarted, onFinished, onError)
+        playClip(clip, outputSampleRate, onStarted, onFinished, onError)
     }
 
     fun playRaw(onStarted: () -> Unit, onFinished: () -> Unit, onError: (String) -> Unit) {
@@ -179,11 +180,12 @@ class VoiceClipController(
             onError("Belum ada suara asli untuk diputar")
             return
         }
-        playClip(clip, onStarted, onFinished, onError)
+        playClip(clip, recordSampleRate, onStarted, onFinished, onError)
     }
 
     private fun playClip(
         clip: ShortArray,
+        playRate: Int,
         onStarted: () -> Unit,
         onFinished: () -> Unit,
         onError: (String) -> Unit,
@@ -195,10 +197,10 @@ class VoiceClipController(
             var track: AudioTrack? = null
             try {
                 val minBuf = AudioTrack.getMinBufferSize(
-                    sampleRate,
+                    playRate,
                     AudioFormat.CHANNEL_OUT_MONO,
                     AudioFormat.ENCODING_PCM_16BIT,
-                ).coerceAtLeast(sampleRate / 10 * 2)
+                ).coerceAtLeast(playRate / 10 * 2)
 
                 track = AudioTrack.Builder()
                     .setAudioAttributes(
@@ -210,7 +212,7 @@ class VoiceClipController(
                     .setAudioFormat(
                         AudioFormat.Builder()
                             .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
-                            .setSampleRate(sampleRate)
+                            .setSampleRate(playRate)
                             .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
                             .build(),
                     )

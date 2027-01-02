@@ -80,6 +80,7 @@ import java.util.Locale
 
 class MainActivity : ComponentActivity() {
     private var engine: NativeVcEngine? = null
+    private var loopbackEngine: NativeVcEngine? = null
     private var loopback: AudioLoopbackController? = null
     private var clipController: VoiceClipController? = null
 
@@ -93,10 +94,12 @@ class MainActivity : ComponentActivity() {
 
         val initStatus = runCatching {
             val ortMsg = NativeVcEngine.initOrt(applicationInfo.nativeLibraryDir)
-            val eng = NativeVcEngine(16_000, 16_000)
-            engine = eng
-            loopback = AudioLoopbackController(eng, 16_000)
-            clipController = VoiceClipController(eng, clipDir, 16_000)
+            val clipEng = NativeVcEngine(16_000, 24_000)
+            val loopEng = NativeVcEngine(16_000, 16_000)
+            engine = clipEng
+            loopbackEngine = loopEng
+            loopback = AudioLoopbackController(loopEng, 16_000)
+            clipController = VoiceClipController(clipEng, clipDir, 16_000, 24_000)
             ortMsg
         }.getOrElse { "ERR: ${it.message}" }
 
@@ -104,6 +107,7 @@ class MainActivity : ComponentActivity() {
             VcProtoTheme {
                 VcProtoScreen(
                     engine = engine,
+                    loopbackEngine = loopbackEngine,
                     loopback = loopback,
                     clipController = clipController,
                     ortInitStatus = initStatus,
@@ -117,6 +121,7 @@ class MainActivity : ComponentActivity() {
         clipController?.stopAll()
         loopback?.stop()
         engine?.release()
+        loopbackEngine?.release()
         super.onDestroy()
     }
 }
@@ -138,6 +143,7 @@ private fun VcProtoTheme(content: @Composable () -> Unit) {
 @Composable
 private fun VcProtoScreen(
     engine: NativeVcEngine?,
+    loopbackEngine: NativeVcEngine?,
     loopback: AudioLoopbackController?,
     clipController: VoiceClipController?,
     ortInitStatus: String,
@@ -187,9 +193,15 @@ private fun VcProtoScreen(
     var onnxStatus by remember { mutableStateOf("ORT: $ortInitStatus | Model belum dimuat") }
     var stats by remember { mutableStateOf(VcEngineStats()) }
 
+    fun syncParams() {
+        engine?.setDspParams(pitchSt, formant, robotHz, 1.0f)
+        loopbackEngine?.setDspParams(pitchSt, formant, robotHz, 1.0f)
+    }
+
     DisposableEffect(Unit) {
         engine?.setMode(selectedMode)
-        engine?.setDspParams(pitchSt, formant, robotHz, 1.0f)
+        loopbackEngine?.setMode(selectedMode)
+        syncParams()
         onDispose {
             clipController?.stopAll()
             loopback?.stop()
@@ -235,9 +247,9 @@ private fun VcProtoScreen(
         NativeVcEngine.MODE_NEURAL_ONNX to "Neural ONNX",
     )
     val presets = listOf(
-        Triple(0, "Natural", floatArrayOf(0f, 0f, 0f)),
-        Triple(1, "Female", floatArrayOf(5.5f, 0.55f, 0f)),
-        Triple(2, "Anime", floatArrayOf(8.0f, 0.80f, 0f)),
+        Triple(0, "Natural (0 st)", floatArrayOf(0f, 0f, 0f)),
+        Triple(1, "Female DSP", floatArrayOf(5.5f, 0.55f, 0f)),
+        Triple(2, "RVC Female (+12 st)", floatArrayOf(12.0f, 0.65f, 0f)),
         Triple(3, "Deep Bass", floatArrayOf(-5.5f, -0.65f, 0f)),
         Triple(4, "Robot", floatArrayOf(-2.0f, -0.25f, 62f)),
     )
@@ -528,6 +540,7 @@ private fun VcProtoScreen(
                                 onClick = {
                                     selectedMode = modeId
                                     engine?.setMode(modeId)
+                                    loopbackEngine?.setMode(modeId)
                                 },
                                 shape = SegmentedButtonDefaults.itemShape(index, modes.size),
                             ) {
@@ -552,7 +565,7 @@ private fun VcProtoScreen(
                                     pitchSt = vals[0]
                                     formant = vals[1]
                                     robotHz = vals[2]
-                                    engine?.setDspParams(pitchSt, formant, robotHz, 1.0f)
+                                    syncParams()
                                 },
                                 label = { Text(name) },
                             )
@@ -563,7 +576,7 @@ private fun VcProtoScreen(
                 // Sliders
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        text = String.format(Locale.US, "Pitch: %+.1f semitone", pitchSt),
+                        text = String.format(Locale.US, "Pitch / RVC f0_up_key: %+.1f semitone", pitchSt),
                         style = MaterialTheme.typography.bodyMedium,
                     )
                     @Suppress("DEPRECATION")
@@ -571,13 +584,13 @@ private fun VcProtoScreen(
                         value = pitchSt,
                         onValueChange = {
                             pitchSt = it
-                            engine?.setDspParams(pitchSt, formant, robotHz, 1.0f)
+                            syncParams()
                         },
-                        valueRange = -12f..12f,
+                        valueRange = -12f..14f,
                     )
 
                     Text(
-                        text = String.format(Locale.US, "Formant (Vocal Tract): %+.2f", formant),
+                        text = String.format(Locale.US, "Formant (DSP): %+.2f", formant),
                         style = MaterialTheme.typography.bodyMedium,
                     )
                     @Suppress("DEPRECATION")
@@ -585,13 +598,13 @@ private fun VcProtoScreen(
                         value = formant,
                         onValueChange = {
                             formant = it
-                            engine?.setDspParams(pitchSt, formant, robotHz, 1.0f)
+                            syncParams()
                         },
                         valueRange = -1f..1f,
                     )
 
                     Text(
-                        text = String.format(Locale.US, "Robot Mod: %.0f Hz", robotHz),
+                        text = String.format(Locale.US, "Robot Mod (DSP): %.0f Hz", robotHz),
                         style = MaterialTheme.typography.bodyMedium,
                     )
                     @Suppress("DEPRECATION")
@@ -599,13 +612,13 @@ private fun VcProtoScreen(
                         value = robotHz,
                         onValueChange = {
                             robotHz = it
-                            engine?.setDspParams(pitchSt, formant, robotHz, 1.0f)
+                            syncParams()
                         },
                         valueRange = 0f..150f,
                     )
                 }
 
-                // Track 3 Neural ONNX status & loader
+                // RVC v2 / Track 3 Neural ONNX status & loader
                 Card(
                     colors = CardDefaults.cardColors(
                         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -616,22 +629,36 @@ private fun VcProtoScreen(
                         modifier = Modifier.padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Text("Track 3 Neural ONNX (XNNPACK)", style = MaterialTheme.typography.titleSmall)
+                        Text("Neural ONNX (RVC v2 / Track 3, XNNPACK)", style = MaterialTheme.typography.titleSmall)
                         Text(
                             text = onnxStatus,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         Text(
-                            text = "Folder model:\n$modelDirPath\n(content_encoder.onnx, acoustic_f0.onnx, vocoder_istft.onnx)",
+                            text = "Taruh 2 file RVC v2 ONNX di folder:\n$modelDirPath\n1) vec-768-layer-12.onnx (ContentVec)\n2) voice.onnx (model suara cewek RVC v2)\nTips cowok->cewek: pilih preset RVC Female (+12 st).",
                             style = MaterialTheme.typography.bodySmall,
                             fontFamily = FontFamily.Monospace,
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             FilledTonalButton(
                                 onClick = {
-                                    val res = engine?.loadOnnxDir(modelDirPath, 2) ?: "ERR: no engine"
-                                    onnxStatus = "Load ONNX -> $res"
+                                    onnxStatus = "Memuat sesi ONNX (XNNPACK)..."
+                                    Thread {
+                                        val res = engine?.loadOnnxDir(modelDirPath, 2) ?: "ERR: no engine"
+                                        onUi {
+                                            onnxStatus = "Load ONNX -> $res"
+                                            if (res.startsWith("OK:")) {
+                                                selectedMode = NativeVcEngine.MODE_NEURAL_ONNX
+                                                engine?.setMode(NativeVcEngine.MODE_NEURAL_ONNX)
+                                                if (res.contains("RVCv2")) {
+                                                    selectedPreset = 2
+                                                    pitchSt = 12.0f
+                                                    syncParams()
+                                                }
+                                            }
+                                        }
+                                    }.start()
                                 },
                             ) {
                                 Text("Muat Model ONNX")
@@ -643,7 +670,7 @@ private fun VcProtoScreen(
                                     onnxStatus = "Load Speaker -> $res"
                                 },
                             ) {
-                                Text("Muat target.azspk")
+                                Text("Muat .azspk")
                             }
                         }
                     }

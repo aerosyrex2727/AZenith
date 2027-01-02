@@ -138,7 +138,7 @@ pub extern "system" fn Java_com_azenith_vcproto_NativeVcEngine_nativeLoadOnnxDir
         jstr_to_string(&mut env, dir_path),
     ) {
         (Some(eng), Ok(dir)) => match eng.load_onnx_dir(Path::new(&dir), num_threads.max(1) as usize) {
-            Ok(()) => "OK".to_string(),
+            Ok(desc) => format!("OK:{desc}"),
             Err(e) => format!("ERR: {e}"),
         },
         (None, _) => "ERR: null handle".to_string(),
