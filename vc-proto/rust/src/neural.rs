@@ -176,6 +176,36 @@ impl NeuralPipeline {
         SpeakerProfile::from_embedding(name, emb_slice)
     }
 
+    /// Run full-utterance offline conversion on a recorded 16 kHz clip.
+    /// Feeds the clip through `MelFrontend` and runs all chunks seamlessly without real-time jitter.
+    pub fn forward_utterance_16k(&mut self, samples_16k: &[f32]) -> Result<Vec<f32>, String> {
+        use crate::mel::{MelFrontend, WIN_LEN};
+
+        if samples_16k.is_empty() {
+            return Ok(Vec::new());
+        }
+        self.reset_caches();
+
+        let mut fe = MelFrontend::new();
+        fe.push_pcm(samples_16k);
+        // Trailing silence padding so final partial chunk flushes cleanly
+        let pad = vec![0.0f32; WIN_LEN + 2560];
+        fe.push_pcm(&pad);
+
+        let mut out_24k = Vec::with_capacity((samples_16k.len() * 3) / 2 + VOCODER_CHUNK_SAMPLES);
+        while let Some(chunk) = fe.pop_chunk() {
+            let pcm = self.forward_chunk(&chunk)?;
+            out_24k.extend_from_slice(&pcm);
+        }
+
+        // Trim output to exact corresponding 24 kHz duration (1.5x of 16 kHz input)
+        let target_len = (samples_16k.len() as u64 * VOCODER_SR as u64 / crate::mel::FRONTEND_SR as u64) as usize;
+        if out_24k.len() > target_len {
+            out_24k.truncate(target_len);
+        }
+        Ok(out_24k)
+    }
+
     /// Run one 160 ms streaming chunk (`MelChunk [19, 80]`) -> `3840` PCM samples @ 24 kHz.
     pub fn forward_chunk(&mut self, chunk: &MelChunk) -> Result<Vec<f32>, String> {
         // Stage 1: Content / PPG Encoder

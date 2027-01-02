@@ -20,6 +20,8 @@ import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -44,13 +46,16 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Slider
+import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.darkColorScheme
@@ -76,26 +81,31 @@ import java.util.Locale
 class MainActivity : ComponentActivity() {
     private var engine: NativeVcEngine? = null
     private var loopback: AudioLoopbackController? = null
+    private var clipController: VoiceClipController? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+
+        val baseDir = getExternalFilesDir(null) ?: filesDir
+        val modelDir = File(baseDir, "vc_models").apply { mkdirs() }
+        val clipDir = File(baseDir, "vc_clips").apply { mkdirs() }
 
         val initStatus = runCatching {
             val ortMsg = NativeVcEngine.initOrt(applicationInfo.nativeLibraryDir)
             val eng = NativeVcEngine(16_000, 16_000)
             engine = eng
             loopback = AudioLoopbackController(eng, 16_000)
+            clipController = VoiceClipController(eng, clipDir, 16_000)
             ortMsg
         }.getOrElse { "ERR: ${it.message}" }
-
-        val modelDir = File(getExternalFilesDir(null) ?: filesDir, "vc_models").apply { mkdirs() }
 
         setContent {
             VcProtoTheme {
                 VcProtoScreen(
                     engine = engine,
                     loopback = loopback,
+                    clipController = clipController,
                     ortInitStatus = initStatus,
                     modelDirPath = modelDir.absolutePath,
                 )
@@ -104,6 +114,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        clipController?.stopAll()
         loopback?.stop()
         engine?.release()
         super.onDestroy()
@@ -128,10 +139,14 @@ private fun VcProtoTheme(content: @Composable () -> Unit) {
 private fun VcProtoScreen(
     engine: NativeVcEngine?,
     loopback: AudioLoopbackController?,
+    clipController: VoiceClipController?,
     ortInitStatus: String,
     modelDirPath: String,
 ) {
     val context = LocalContext.current
+    val mainHandler = remember { Handler(Looper.getMainLooper()) }
+    fun onUi(block: () -> Unit) = mainHandler.post(block)
+
     var hasMicPerm by remember {
         mutableStateOf(
             ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
@@ -144,20 +159,74 @@ private fun VcProtoScreen(
         hasMicPerm = granted
     }
 
-    var isRunning by remember { mutableStateOf(false) }
+    // 0 = Rekam -> Proses -> Playback (default), 1 = Live Loopback
+    var activeTab by remember { mutableIntStateOf(0) }
+
+    // Clip flow states
+    var isRecording by remember { mutableStateOf(false) }
+    var isProcessing by remember { mutableStateOf(false) }
+    var isPlaying by remember { mutableStateOf(false) }
+    var playingLabel by remember { mutableStateOf("") }
+    var recordedSec by remember { mutableFloatStateOf(0f) }
+    var hasRaw by remember { mutableStateOf(false) }
+    var hasProcessed by remember { mutableStateOf(false) }
+    var clipStatus by remember {
+        mutableStateOf("Tekan Rekam Suara, bicara beberapa detik, lalu Stop untuk diproses.")
+    }
+
+    // Live loopback states
+    var isLoopbackRunning by remember { mutableStateOf(false) }
+    var loopbackStatus by remember { mutableStateOf("Siap. Gunakan headset saat loopback.") }
+
+    // Shared voice parameters
     var selectedMode by remember { mutableIntStateOf(NativeVcEngine.MODE_DSP) }
     var selectedPreset by remember { mutableIntStateOf(1) }
     var pitchSt by remember { mutableFloatStateOf(5.5f) }
-    var formant by remember { mutableFloatStateOf(0.65f) }
+    var formant by remember { mutableFloatStateOf(0.55f) }
     var robotHz by remember { mutableFloatStateOf(0f) }
-    var statusMessage by remember { mutableStateOf("Siap. Gunakan headset saat loopback.") }
     var onnxStatus by remember { mutableStateOf("ORT: $ortInitStatus | Model belum dimuat") }
     var stats by remember { mutableStateOf(VcEngineStats()) }
 
     DisposableEffect(Unit) {
         engine?.setMode(selectedMode)
         engine?.setDspParams(pitchSt, formant, robotHz, 1.0f)
-        onDispose { loopback?.stop() }
+        onDispose {
+            clipController?.stopAll()
+            loopback?.stop()
+        }
+    }
+
+    fun triggerProcessClip() {
+        val ctrl = clipController ?: return
+        ctrl.processRecordedClip(
+            onStart = {
+                onUi {
+                    isProcessing = true
+                    hasProcessed = false
+                    clipStatus = "Memproses suara di Rust (Formant DSP / ONNX)..."
+                }
+            },
+            onComplete = { st, durSec, _ ->
+                onUi {
+                    isProcessing = false
+                    hasProcessed = true
+                    stats = st
+                    clipStatus = String.format(
+                        Locale.US,
+                        "Selesai! Klip %.1f dtk diproses dalam %.1f ms (RTF %.4f)",
+                        durSec,
+                        st.lastProcessUs / 1000f,
+                        st.avgRtf,
+                    )
+                }
+            },
+            onError = { err ->
+                onUi {
+                    isProcessing = false
+                    clipStatus = "Gagal proses: $err"
+                }
+            },
+        )
     }
 
     val modes = listOf(
@@ -167,9 +236,9 @@ private fun VcProtoScreen(
     )
     val presets = listOf(
         Triple(0, "Natural", floatArrayOf(0f, 0f, 0f)),
-        Triple(1, "Female", floatArrayOf(5.5f, 0.65f, 0f)),
-        Triple(2, "Anime", floatArrayOf(8.5f, 0.85f, 0f)),
-        Triple(3, "Deep Bass", floatArrayOf(-5.5f, -0.75f, 0f)),
+        Triple(1, "Female", floatArrayOf(5.5f, 0.55f, 0f)),
+        Triple(2, "Anime", floatArrayOf(8.0f, 0.80f, 0f)),
+        Triple(3, "Deep Bass", floatArrayOf(-5.5f, -0.65f, 0f)),
         Triple(4, "Robot", floatArrayOf(-2.0f, -0.25f, 62f)),
     )
 
@@ -183,235 +252,439 @@ private fun VcProtoScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+                .padding(innerPadding),
         ) {
-            // Primary action & status
-            Card(
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                ),
-                modifier = Modifier.fillMaxWidth(),
+            PrimaryTabRow(selectedTabIndex = activeTab) {
+                Tab(
+                    selected = activeTab == 0,
+                    onClick = {
+                        if (isLoopbackRunning) {
+                            loopback?.stop()
+                            isLoopbackRunning = false
+                            loopbackStatus = "Loopback dihentikan."
+                        }
+                        activeTab = 0
+                    },
+                    text = { Text("Rekam & Proses") },
+                )
+                Tab(
+                    selected = activeTab == 1,
+                    onClick = {
+                        clipController?.stopAll()
+                        isRecording = false
+                        isPlaying = false
+                        activeTab = 1
+                    },
+                    text = { Text("Live Loopback") },
+                )
+            }
+
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    Text(
-                        text = if (isRunning) "Loopback Aktif (16 kHz)" else "Loopback Berhenti",
-                        style = MaterialTheme.typography.titleMedium,
-                    )
-                    Text(
-                        text = statusMessage,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Button(
-                            onClick = {
-                                if (!hasMicPerm) {
-                                    permLauncher.launch(Manifest.permission.RECORD_AUDIO)
-                                    return@Button
-                                }
-                                val ctrl = loopback ?: run {
-                                    statusMessage = "Engine native gagal dimuat"
-                                    return@Button
-                                }
-                                if (isRunning) {
-                                    ctrl.stop()
-                                    isRunning = false
-                                    statusMessage = "Loopback dihentikan."
-                                } else {
-                                    isRunning = true
-                                    statusMessage = "Memproses audio real-time..."
-                                    ctrl.start(
-                                        onStats = { st -> stats = st },
-                                        onError = { err ->
-                                            isRunning = false
-                                            statusMessage = "Error: $err"
+                if (activeTab == 0) {
+                    // Record -> Process -> Playback workflow card
+                    Card(
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                        ),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            val headline = when {
+                                isRecording -> String.format(
+                                    Locale.US,
+                                    "Merekam... %.1f detik",
+                                    recordedSec,
+                                )
+                                isProcessing -> "Memproses Suara..."
+                                isPlaying -> "Memutar: $playingLabel"
+                                hasProcessed -> "Hasil Siap Diputar"
+                                else -> "Rekam -> Proses -> Putar"
+                            }
+                            Text(text = headline, style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                text = clipStatus,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            if (isProcessing) {
+                                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                            }
+
+                            // Primary Record / Stop & Process button
+                            Button(
+                                enabled = !isProcessing,
+                                onClick = {
+                                    if (!hasMicPerm) {
+                                        permLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                                        return@Button
+                                    }
+                                    val ctrl = clipController ?: run {
+                                        clipStatus = "Engine native gagal dimuat"
+                                        return@Button
+                                    }
+                                    if (isRecording) {
+                                        ctrl.stopRecording()
+                                    } else {
+                                        recordedSec = 0f
+                                        hasRaw = false
+                                        hasProcessed = false
+                                        isRecording = true
+                                        clipStatus = "Sedang merekam (16 kHz mono, maks 30 dtk)..."
+                                        ctrl.startRecording(
+                                            onDurationUpdate = { sec ->
+                                                onUi { recordedSec = sec }
+                                            },
+                                            onFinishedRaw = { samples ->
+                                                onUi {
+                                                    isRecording = false
+                                                    hasRaw = samples > 0
+                                                    if (samples > 0) {
+                                                        triggerProcessClip()
+                                                    } else {
+                                                        clipStatus = "Rekaman kosong, coba lagi."
+                                                    }
+                                                }
+                                            },
+                                            onError = { err ->
+                                                onUi {
+                                                    isRecording = false
+                                                    clipStatus = "Error rekam: $err"
+                                                }
+                                            },
+                                        )
+                                    }
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Text(
+                                    when {
+                                        !hasMicPerm -> "Izinkan Mikrofon"
+                                        isRecording -> "Stop & Proses Suara"
+                                        else -> "Rekam Suara"
+                                    },
+                                )
+                            }
+
+                            // Playback & Re-process controls
+                            if (hasRaw && !isRecording && !isProcessing) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    FilledTonalButton(
+                                        enabled = hasProcessed,
+                                        onClick = {
+                                            if (isPlaying) {
+                                                clipController?.stopPlayback()
+                                            } else {
+                                                clipController?.playProcessed(
+                                                    onStarted = {
+                                                        onUi {
+                                                            isPlaying = true
+                                                            playingLabel = "Suara Hasil"
+                                                        }
+                                                    },
+                                                    onFinished = {
+                                                        onUi {
+                                                            isPlaying = false
+                                                            playingLabel = ""
+                                                        }
+                                                    },
+                                                    onError = { err ->
+                                                        onUi {
+                                                            isPlaying = false
+                                                            clipStatus = "Error play: $err"
+                                                        }
+                                                    },
+                                                )
+                                            }
                                         },
-                                    )
+                                        modifier = Modifier.weight(1f),
+                                    ) {
+                                        Text(if (isPlaying && playingLabel == "Suara Hasil") "Stop" else "Putar Hasil")
+                                    }
+
+                                    OutlinedButton(
+                                        onClick = {
+                                            if (isPlaying) {
+                                                clipController?.stopPlayback()
+                                            } else {
+                                                clipController?.playRaw(
+                                                    onStarted = {
+                                                        onUi {
+                                                            isPlaying = true
+                                                            playingLabel = "Suara Asli"
+                                                        }
+                                                    },
+                                                    onFinished = {
+                                                        onUi {
+                                                            isPlaying = false
+                                                            playingLabel = ""
+                                                        }
+                                                    },
+                                                    onError = { err ->
+                                                        onUi {
+                                                            isPlaying = false
+                                                            clipStatus = "Error play: $err"
+                                                        }
+                                                    },
+                                                )
+                                            }
+                                        },
+                                        modifier = Modifier.weight(1f),
+                                    ) {
+                                        Text(if (isPlaying && playingLabel == "Suara Asli") "Stop" else "Putar Asli")
+                                    }
                                 }
-                            },
-                            modifier = Modifier.weight(1f),
+
+                                OutlinedButton(
+                                    onClick = { triggerProcessClip() },
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    Text("Proses Ulang dengan Setting Saat Ini")
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    // Live loopback card
+                    Card(
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                        ),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
                             Text(
-                                when {
-                                    !hasMicPerm -> "Izinkan Mikrofon"
-                                    isRunning -> "Stop Loopback"
-                                    else -> "Mulai Loopback"
+                                text = if (isLoopbackRunning) "Loopback Aktif (16 kHz)" else "Loopback Berhenti",
+                                style = MaterialTheme.typography.titleMedium,
+                            )
+                            Text(
+                                text = loopbackStatus,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Button(
+                                onClick = {
+                                    if (!hasMicPerm) {
+                                        permLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                                        return@Button
+                                    }
+                                    val ctrl = loopback ?: run {
+                                        loopbackStatus = "Engine native gagal dimuat"
+                                        return@Button
+                                    }
+                                    if (isLoopbackRunning) {
+                                        ctrl.stop()
+                                        isLoopbackRunning = false
+                                        loopbackStatus = "Loopback dihentikan."
+                                    } else {
+                                        isLoopbackRunning = true
+                                        loopbackStatus = "Memproses audio real-time..."
+                                        ctrl.start(
+                                            onStats = { st -> onUi { stats = st } },
+                                            onError = { err ->
+                                                onUi {
+                                                    isLoopbackRunning = false
+                                                    loopbackStatus = "Error: $err"
+                                                }
+                                            },
+                                        )
+                                    }
                                 },
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Text(
+                                    when {
+                                        !hasMicPerm -> "Izinkan Mikrofon"
+                                        isLoopbackRunning -> "Stop Loopback"
+                                        else -> "Mulai Loopback"
+                                    },
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // Mode selector
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Mode Engine", style = MaterialTheme.typography.titleSmall)
+                    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                        modes.forEachIndexed { index, (modeId, label) ->
+                            SegmentedButton(
+                                selected = selectedMode == modeId,
+                                onClick = {
+                                    selectedMode = modeId
+                                    engine?.setMode(modeId)
+                                },
+                                shape = SegmentedButtonDefaults.itemShape(index, modes.size),
+                            ) {
+                                Text(label)
+                            }
+                        }
+                    }
+                }
+
+                // Voice presets
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Preset Suara", style = MaterialTheme.typography.titleSmall)
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        presets.forEach { (id, name, vals) ->
+                            FilterChip(
+                                selected = selectedPreset == id,
+                                onClick = {
+                                    selectedPreset = id
+                                    pitchSt = vals[0]
+                                    formant = vals[1]
+                                    robotHz = vals[2]
+                                    engine?.setDspParams(pitchSt, formant, robotHz, 1.0f)
+                                },
+                                label = { Text(name) },
                             )
                         }
                     }
                 }
-            }
 
-            // Mode selector
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Mode Engine", style = MaterialTheme.typography.titleSmall)
-                SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                    modes.forEachIndexed { index, (modeId, label) ->
-                        SegmentedButton(
-                            selected = selectedMode == modeId,
-                            onClick = {
-                                selectedMode = modeId
-                                engine?.setMode(modeId)
-                            },
-                            shape = SegmentedButtonDefaults.itemShape(index, modes.size),
-                        ) {
-                            Text(label)
+                // Sliders
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = String.format(Locale.US, "Pitch: %+.1f semitone", pitchSt),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    @Suppress("DEPRECATION")
+                    Slider(
+                        value = pitchSt,
+                        onValueChange = {
+                            pitchSt = it
+                            engine?.setDspParams(pitchSt, formant, robotHz, 1.0f)
+                        },
+                        valueRange = -12f..12f,
+                    )
+
+                    Text(
+                        text = String.format(Locale.US, "Formant (Vocal Tract): %+.2f", formant),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    @Suppress("DEPRECATION")
+                    Slider(
+                        value = formant,
+                        onValueChange = {
+                            formant = it
+                            engine?.setDspParams(pitchSt, formant, robotHz, 1.0f)
+                        },
+                        valueRange = -1f..1f,
+                    )
+
+                    Text(
+                        text = String.format(Locale.US, "Robot Mod: %.0f Hz", robotHz),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    @Suppress("DEPRECATION")
+                    Slider(
+                        value = robotHz,
+                        onValueChange = {
+                            robotHz = it
+                            engine?.setDspParams(pitchSt, formant, robotHz, 1.0f)
+                        },
+                        valueRange = 0f..150f,
+                    )
+                }
+
+                // Track 3 Neural ONNX status & loader
+                Card(
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                    ),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text("Track 3 Neural ONNX (XNNPACK)", style = MaterialTheme.typography.titleSmall)
+                        Text(
+                            text = onnxStatus,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Text(
+                            text = "Folder model:\n$modelDirPath\n(content_encoder.onnx, acoustic_f0.onnx, vocoder_istft.onnx)",
+                            style = MaterialTheme.typography.bodySmall,
+                            fontFamily = FontFamily.Monospace,
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FilledTonalButton(
+                                onClick = {
+                                    val res = engine?.loadOnnxDir(modelDirPath, 2) ?: "ERR: no engine"
+                                    onnxStatus = "Load ONNX -> $res"
+                                },
+                            ) {
+                                Text("Muat Model ONNX")
+                            }
+                            OutlinedButton(
+                                onClick = {
+                                    val spkFile = File(modelDirPath, "target.azspk")
+                                    val res = engine?.loadSpeaker(spkFile.absolutePath) ?: "ERR: no engine"
+                                    onnxStatus = "Load Speaker -> $res"
+                                },
+                            ) {
+                                Text("Muat target.azspk")
+                            }
                         }
                     }
                 }
-            }
 
-            // Voice presets
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Preset Suara (DSP Fallback)", style = MaterialTheme.typography.titleSmall)
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                // Live telemetry
+                Card(
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                    ),
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
-                    presets.forEach { (id, name, vals) ->
-                        FilterChip(
-                            selected = selectedPreset == id,
-                            onClick = {
-                                selectedPreset = id
-                                pitchSt = vals[0]
-                                formant = vals[1]
-                                robotHz = vals[2]
-                                engine?.setDspParams(pitchSt, formant, robotHz, 1.0f)
-                            },
-                            label = { Text(name) },
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Text("Telemetri Engine Rust", style = MaterialTheme.typography.titleSmall)
+                        val modeName = when (stats.activeMode) {
+                            NativeVcEngine.MODE_BYPASS -> "Bypass"
+                            NativeVcEngine.MODE_DSP -> "DSP Rust"
+                            NativeVcEngine.MODE_NEURAL_ONNX -> "Neural ONNX"
+                            else -> "Unknown"
+                        }
+                        Text(
+                            text = String.format(
+                                Locale.US,
+                                "Active: %s | Neural: %s\nRuns: %d | Last: %.1f ms | RTF: %.4f",
+                                modeName,
+                                if (stats.neuralLoaded) "Loaded" else "Fallback",
+                                stats.chunksProcessed,
+                                stats.lastProcessUs / 1000f,
+                                stats.avgRtf,
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            fontFamily = FontFamily.Monospace,
                         )
                     }
                 }
+
+                Spacer(modifier = Modifier.height(12.dp))
             }
-
-            // Sliders
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    text = String.format(Locale.US, "Pitch: %+.1f semitone", pitchSt),
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-                Slider(
-                    value = pitchSt,
-                    onValueChange = {
-                        pitchSt = it
-                        engine?.setDspParams(pitchSt, formant, robotHz, 1.0f)
-                    },
-                    valueRange = -12f..12f,
-                )
-
-                Text(
-                    text = String.format(Locale.US, "Formant Tilt: %+.2f", formant),
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-                Slider(
-                    value = formant,
-                    onValueChange = {
-                        formant = it
-                        engine?.setDspParams(pitchSt, formant, robotHz, 1.0f)
-                    },
-                    valueRange = -1f..1f,
-                )
-
-                Text(
-                    text = String.format(Locale.US, "Robot Mod: %.0f Hz", robotHz),
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-                Slider(
-                    value = robotHz,
-                    onValueChange = {
-                        robotHz = it
-                        engine?.setDspParams(pitchSt, formant, robotHz, 1.0f)
-                    },
-                    valueRange = 0f..150f,
-                )
-            }
-
-            // Track 3 Neural ONNX status & loader
-            Card(
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                ),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Text("Track 3 Neural ONNX (XNNPACK)", style = MaterialTheme.typography.titleSmall)
-                    Text(
-                        text = onnxStatus,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Text(
-                        text = "Folder model:\n$modelDirPath\n(content_encoder.onnx, acoustic_f0.onnx, vocoder_istft.onnx)",
-                        style = MaterialTheme.typography.bodySmall,
-                        fontFamily = FontFamily.Monospace,
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilledTonalButton(
-                            onClick = {
-                                val res = engine?.loadOnnxDir(modelDirPath, 2) ?: "ERR: no engine"
-                                onnxStatus = "Load ONNX -> $res"
-                            },
-                        ) {
-                            Text("Muat Model ONNX")
-                        }
-                        OutlinedButton(
-                            onClick = {
-                                val spkFile = File(modelDirPath, "target.azspk")
-                                val res = engine?.loadSpeaker(spkFile.absolutePath) ?: "ERR: no engine"
-                                onnxStatus = "Load Speaker -> $res"
-                            },
-                        ) {
-                            Text("Muat target.azspk")
-                        }
-                    }
-                }
-            }
-
-            // Live telemetry
-            Card(
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                ),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    Text("Telemetri Engine Rust", style = MaterialTheme.typography.titleSmall)
-                    val modeName = when (stats.activeMode) {
-                        NativeVcEngine.MODE_BYPASS -> "Bypass"
-                        NativeVcEngine.MODE_DSP -> "DSP Rust"
-                        NativeVcEngine.MODE_NEURAL_ONNX -> "Neural ONNX"
-                        else -> "Unknown"
-                    }
-                    Text(
-                        text = String.format(
-                            Locale.US,
-                            "Active: %s | Neural: %s\nChunks: %d | Last: %d us | Avg RTF: %.4f",
-                            modeName,
-                            if (stats.neuralLoaded) "Loaded" else "Fallback",
-                            stats.chunksProcessed,
-                            stats.lastProcessUs,
-                            stats.avgRtf,
-                        ),
-                        style = MaterialTheme.typography.bodySmall,
-                        fontFamily = FontFamily.Monospace,
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(12.dp))
         }
     }
 }

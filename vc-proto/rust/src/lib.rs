@@ -155,6 +155,57 @@ impl VcEngine {
         self.stats
     }
 
+    /// Process an entire recorded voice clip offline (`in_sr` -> `out_sr`) for
+    /// Record -> Process -> Playback mode (higher quality formant-preserving DSP / full-utterance ONNX).
+    pub fn process_clip_i16(&mut self, input: &[i16]) -> Result<Vec<i16>, String> {
+        if input.is_empty() {
+            return Ok(Vec::new());
+        }
+        let t0 = Instant::now();
+        let in_f32: Vec<f32> = input.iter().map(|&s| s as f32 / 32768.0).collect();
+
+        let effective_mode = match self.mode {
+            VcMode::NeuralOnnx if self.neural.is_some() => VcMode::NeuralOnnx,
+            VcMode::NeuralOnnx => VcMode::Dsp,
+            other => other,
+        };
+        self.stats.active_mode = effective_mode as u32;
+
+        let out_f32 = match effective_mode {
+            VcMode::Bypass => in_f32,
+            VcMode::Dsp => self.dsp.process_clip_offline(&in_f32),
+            VcMode::NeuralOnnx => {
+                let mut res_in = StreamingResampler::new(self.in_sr, FRONTEND_SR);
+                let mut in_16k = Vec::new();
+                res_in.process(&in_f32, &mut in_16k);
+                let pipe = self
+                    .neural
+                    .as_mut()
+                    .ok_or_else(|| "neural pipeline not loaded".to_string())?;
+                let out_24k = pipe.forward_utterance_16k(&in_16k)?;
+                let mut res_out = StreamingResampler::new(VOCODER_SR, self.out_sr);
+                let mut resampled = Vec::new();
+                res_out.process(&out_24k, &mut resampled);
+                resampled
+            }
+        };
+
+        let mut out_i16 = vec![0i16; out_f32.len()];
+        f32_to_i16(&out_f32, &mut out_i16);
+
+        let elapsed_us = t0.elapsed().as_micros() as u64;
+        let audio_us = (input.len() as f64 / self.in_sr as f64) * 1_000_000.0;
+        let rtf = if audio_us > 0.0 {
+            (elapsed_us as f64 / audio_us) as f32
+        } else {
+            0.0
+        };
+        self.stats.chunks_processed += 1;
+        self.stats.last_process_us = elapsed_us;
+        self.stats.avg_rtf = rtf;
+        Ok(out_i16)
+    }
+
     /// Process one streaming buffer of `int16` mono PCM samples at `in_sr` -> `out_sr`.
     /// Output length matches `input.len()` for glitch-free AudioRecord/AudioTrack loopback.
     pub fn process_i16(&mut self, input: &[i16], output: &mut [i16]) -> Result<usize, String> {

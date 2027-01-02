@@ -64,6 +64,11 @@ class NativeVcEngine(
         return nativeProcessPcm(handle, input, output, length)
     }
 
+    fun processClip(input: ShortArray): ShortArray? {
+        if (handle == 0L || input.isEmpty()) return null
+        return nativeProcessClip(handle, input)
+    }
+
     fun readStats(): VcEngineStats {
         if (handle == 0L) return VcEngineStats()
         if (!nativeGetStats(handle, statsScratch)) return VcEngineStats()
@@ -152,6 +157,12 @@ class NativeVcEngine(
             output: ShortArray,
             length: Int,
         ): Int
+
+        @JvmStatic
+        private external fun nativeProcessClip(
+            handle: Long,
+            input: ShortArray,
+        ): ShortArray?
 
         @JvmStatic
         private external fun nativeGetStats(handle: Long, outStats: FloatArray): Boolean

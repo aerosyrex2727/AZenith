@@ -18,7 +18,7 @@ use std::path::Path;
 
 use jni::JNIEnv;
 use jni::objects::{JClass, JFloatArray, JShortArray, JString};
-use jni::sys::{jboolean, jfloat, jint, jlong, jstring, JNI_FALSE, JNI_TRUE};
+use jni::sys::{jboolean, jfloat, jint, jlong, jshortArray, jstring, JNI_FALSE, JNI_TRUE};
 
 use crate::dsp::DspParams;
 use crate::{VcEngine, VcMode, neural};
@@ -202,6 +202,39 @@ pub extern "system" fn Java_com_azenith_vcproto_NativeVcEngine_nativeProcessPcm(
         }
         Err(_) => -4,
     }
+}
+
+/// Process a complete recorded PCM clip offline (`Record -> Process -> Playback`).
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_com_azenith_vcproto_NativeVcEngine_nativeProcessClip(
+    env: JNIEnv,
+    _class: JClass,
+    handle: jlong,
+    input: JShortArray,
+) -> jshortArray {
+    let Some(eng) = (unsafe { (handle as *mut VcEngine).as_mut() }) else {
+        return std::ptr::null_mut();
+    };
+    let Ok(len) = env.get_array_length(&input) else {
+        return std::ptr::null_mut();
+    };
+    if len <= 0 {
+        return std::ptr::null_mut();
+    }
+    let mut in_buf = vec![0i16; len as usize];
+    if env.get_short_array_region(&input, 0, &mut in_buf).is_err() {
+        return std::ptr::null_mut();
+    }
+    let Ok(out_buf) = eng.process_clip_i16(&in_buf) else {
+        return std::ptr::null_mut();
+    };
+    let Ok(arr) = env.new_short_array(out_buf.len() as jint) else {
+        return std::ptr::null_mut();
+    };
+    if env.set_short_array_region(&arr, 0, &out_buf).is_err() {
+        return std::ptr::null_mut();
+    }
+    arr.into_raw()
 }
 
 /// Writes `[chunks_processed, last_process_us, avg_rtf, active_mode, neural_loaded]` into `out_stats`.
