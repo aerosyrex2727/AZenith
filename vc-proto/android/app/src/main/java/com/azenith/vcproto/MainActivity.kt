@@ -643,9 +643,9 @@ private fun VcProtoScreen(
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             FilledTonalButton(
                                 onClick = {
-                                    onnxStatus = "Memuat sesi ONNX (XNNPACK)..."
+                                    onnxStatus = "Memeriksa model ONNX (low-RAM sequential)..."
                                     Thread {
-                                        val res = engine?.loadOnnxDir(modelDirPath, 2) ?: "ERR: no engine"
+                                        val res = engine?.loadOnnxDir(modelDirPath, 4) ?: "ERR: no engine"
                                         onUi {
                                             onnxStatus = "Load ONNX -> $res"
                                             if (res.startsWith("OK:")) {

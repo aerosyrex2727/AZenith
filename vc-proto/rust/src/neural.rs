@@ -12,14 +12,15 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-//! Neural Voice Conversion ONNX Runtime (`ort` + XNNPACK) backend supporting:
+//! Low-RAM Neural Voice Conversion ONNX Runtime (`ort` + XNNPACK) backend supporting:
 //!
 //! 1) **RVC v2 ONNX (Recommended for Record -> Process -> Playback)**:
-//!    Place in `vc_models/`:
-//!    - `vec-768-layer-12.onnx` (or `contentvec.onnx` / `hubert.onnx`)
-//!    - `voice.onnx` (or `rvc.onnx` / `net_g.onnx` / any single custom `<name>.onnx`)
-//!    Uses built-in pure-Rust YIN F0 tracker (10 ms hop, 50..1100 Hz) + RVC Mel-F0 quantization +
-//!    `f0_up_key` semitone shift (`+12` for male -> female).
+//!    - Sequential load -> run -> drop (`vec-768-layer-12.onnx` is freed completely before
+//!      `voice.onnx` is opened, preventing Android `lmkd` OOM kills).
+//!    - Windowed inference (2.0 s core + 0.25 s left/right acoustic context + smooth crossfade)
+//!      keeps Transformer attention and HiFiGAN activation peaks small and fast on mobile CPU.
+//!    - Built-in pure-Rust YIN F0 tracker (10 ms hop, 50..1100 Hz) + RVC Mel-F0 quantization +
+//!      `f0_up_key` semitone shift (`+12` for male -> female).
 //!
 //! 2) **Track 3 3-stage Streaming ONNX**:
 //!    `content_encoder.onnx` + `acoustic_f0.onnx` + `vocoder_istft.onnx` (+ optional `speaker_encoder.onnx`).
@@ -35,7 +36,10 @@ use ort::session::Session;
 use ort::session::builder::GraphOptimizationLevel;
 use ort::value::Tensor;
 
-use crate::mel::{CHUNK_FRAMES, CHUNK_STRIDE_FRAMES, FRONTEND_SR, HOP_LEN, MEL_BINS, MelChunk, MelFrontend, WIN_LEN};
+use crate::mel::{
+    CHUNK_FRAMES, CHUNK_STRIDE_FRAMES, FRONTEND_SR, HOP_LEN, MEL_BINS, MelChunk, MelFrontend,
+    WIN_LEN,
+};
 use crate::resampler::StreamingResampler;
 use crate::speaker::{SPEAKER_DIM, SpeakerProfile};
 
@@ -87,15 +91,19 @@ impl NeuralPipeline {
         let threads = num_threads.clamp(1, 4);
 
         if let Some((hubert_path, voice_path)) = find_rvc_models(dir) {
+            // Ensure ORT dylib is ready early, but do NOT hold both giant ONNX sessions in RAM at once.
+            let _ = ort_environment()?;
             let voice_name = voice_path
                 .file_name()
                 .and_then(|n| n.to_str())
                 .unwrap_or("voice.onnx")
                 .to_string();
-            let rvc = RvcV2Pipeline::load(&hubert_path, &voice_path, threads)?;
+            let hubert_mb = fs::metadata(&hubert_path).map(|m| m.len() / (1024 * 1024)).unwrap_or(0);
+            let voice_mb = fs::metadata(&voice_path).map(|m| m.len() / (1024 * 1024)).unwrap_or(0);
+            let rvc = RvcV2Pipeline::new(hubert_path, voice_path, threads);
             return Ok(Self {
                 backend: NeuralBackend::RvcV2(rvc),
-                description: format!("RVCv2 ({voice_name})"),
+                description: format!("RVCv2 ({voice_name}, {hubert_mb}+{voice_mb} MB, low-RAM seq)"),
                 f0_up_key: 12.0,
                 speaker_id: 0,
             });
@@ -193,7 +201,9 @@ impl NeuralPipeline {
 fn find_rvc_models(dir: &Path) -> Option<(PathBuf, PathBuf)> {
     let hubert_candidates = [
         "vec-768-layer-12.onnx",
+        "vec-768-layer-12-int8.onnx",
         "contentvec.onnx",
+        "contentvec_base.onnx",
         "hubert.onnx",
         "hubert_base.onnx",
     ];
@@ -211,10 +221,11 @@ fn find_rvc_models(dir: &Path) -> Option<(PathBuf, PathBuf)> {
         return Some((hubert, v));
     }
 
-    // Fallback: pick any other .onnx file in dir that is not a known helper model
     let ignored = [
         "vec-768-layer-12.onnx",
+        "vec-768-layer-12-int8.onnx",
         "contentvec.onnx",
+        "contentvec_base.onnx",
         "hubert.onnx",
         "hubert_base.onnx",
         "rmvpe.onnx",
@@ -237,27 +248,20 @@ fn find_rvc_models(dir: &Path) -> Option<(PathBuf, PathBuf)> {
     None
 }
 
+/// Low-RAM sequential RVC v2 pipeline: opens and drops `hubert` BEFORE opening `voice`.
 pub struct RvcV2Pipeline {
-    hubert_sess: Session,
-    voice_sess: Session,
-    hubert_rank: usize,
+    hubert_path: PathBuf,
+    voice_path: PathBuf,
+    threads: usize,
 }
 
 impl RvcV2Pipeline {
-    pub fn load(hubert_path: &Path, voice_path: &Path, threads: usize) -> Result<Self, String> {
-        let hubert_sess = build_session(hubert_path, threads)?;
-        let voice_sess = build_session(voice_path, threads)?;
-        let hubert_rank = hubert_sess
-            .inputs()
-            .first()
-            .and_then(|o| o.dtype().tensor_shape())
-            .map(|s| s.len())
-            .unwrap_or(3);
-        Ok(Self {
-            hubert_sess,
-            voice_sess,
-            hubert_rank,
-        })
+    pub fn new(hubert_path: PathBuf, voice_path: PathBuf, threads: usize) -> Self {
+        Self {
+            hubert_path,
+            voice_path,
+            threads,
+        }
     }
 
     pub fn convert_16k(
@@ -271,106 +275,232 @@ impl RvcV2Pipeline {
             return Err("rekaman terlalu pendek (< 0.1 dtk)".to_string());
         }
 
-        // 1) Extract ContentVec / HuBERT features at 50 Hz (`[1, T50, D]`)
-        let (t50, feat_dim, feats_50hz) = {
-            let outputs = if self.hubert_rank == 2 {
-                let src = Tensor::from_array(([1usize, samples_16k.len()], samples_16k.to_vec()))
-                    .map_err(|e| format!("hubert input(2D): {e}"))?;
-                self.hubert_sess
-                    .run(ort::inputs![src])
-                    .map_err(|e| format!("hubert run: {e}"))?
-            } else {
-                let src =
-                    Tensor::from_array(([1usize, 1usize, samples_16k.len()], samples_16k.to_vec()))
-                        .map_err(|e| format!("hubert input(3D): {e}"))?;
-                self.hubert_sess
-                    .run(ort::inputs![src])
-                    .map_err(|e| format!("hubert run: {e}"))?
-            };
-            let (shape, data) = outputs[0]
-                .try_extract_tensor::<f32>()
-                .map_err(|e| format!("hubert output: {e}"))?;
-            if shape.len() != 3 {
-                return Err(format!("unexpected hubert output shape: {:?}", shape));
+        // Windowed parameters: 2.0 s core + 0.25 s left/right context keeps RAM low & fast
+        const CORE_SAMPLES: usize = 32_000; // 2.0 s @ 16 kHz = 200 frames (100 Hz)
+        const PAD_SAMPLES: usize = 4_000; // 0.25 s @ 16 kHz = 25 frames (100 Hz)
+        const PAD_FRAMES_100: usize = PAD_SAMPLES / HOP_LEN; // 25
+
+        // =====================================================================
+        // Phase 1: ContentVec / HuBERT feature extraction (then DROP immediately!)
+        // =====================================================================
+        let (total_frames, feat_dim, all_phone) = {
+            let mut hubert_sess = build_low_ram_session(&self.hubert_path, self.threads)?;
+            let hubert_rank = hubert_sess
+                .inputs()
+                .first()
+                .and_then(|o| o.dtype().tensor_shape())
+                .map(|s| s.len())
+                .unwrap_or(3);
+
+            let mut phone_acc: Vec<f32> = Vec::new();
+            let mut detected_dim = 0usize;
+            let mut pos = 0usize;
+
+            while pos < samples_16k.len() {
+                let end = (pos + CORE_SAMPLES).min(samples_16k.len());
+                let core_len = end - pos;
+                let expected_core_frames = (core_len + HOP_LEN / 2) / HOP_LEN;
+
+                // Build padded window: [PAD_SAMPLES left | core | PAD_SAMPLES right]
+                let win_len = PAD_SAMPLES + core_len + PAD_SAMPLES;
+                let mut win_buf = vec![0.0f32; win_len];
+
+                // Copy left context from actual audio when available
+                let left_avail = pos.min(PAD_SAMPLES);
+                if left_avail > 0 {
+                    win_buf[PAD_SAMPLES - left_avail..PAD_SAMPLES]
+                        .copy_from_slice(&samples_16k[pos - left_avail..pos]);
+                }
+                // Copy core
+                win_buf[PAD_SAMPLES..PAD_SAMPLES + core_len]
+                    .copy_from_slice(&samples_16k[pos..end]);
+                // Copy right context when available
+                let right_avail = (samples_16k.len() - end).min(PAD_SAMPLES);
+                if right_avail > 0 {
+                    win_buf[PAD_SAMPLES + core_len..PAD_SAMPLES + core_len + right_avail]
+                        .copy_from_slice(&samples_16k[end..end + right_avail]);
+                }
+
+                let (t50, dim, feats_50hz) = {
+                    let outputs = if hubert_rank == 2 {
+                        let src = Tensor::from_array(([1usize, win_buf.len()], win_buf))
+                            .map_err(|e| format!("hubert input(2D): {e}"))?;
+                        hubert_sess
+                            .run(ort::inputs![src])
+                            .map_err(|e| format!("hubert run: {e}"))?
+                    } else {
+                        let src = Tensor::from_array(([1usize, 1usize, win_buf.len()], win_buf))
+                            .map_err(|e| format!("hubert input(3D): {e}"))?;
+                        hubert_sess
+                            .run(ort::inputs![src])
+                            .map_err(|e| format!("hubert run: {e}"))?
+                    };
+                    let (shape, data) = outputs[0]
+                        .try_extract_tensor::<f32>()
+                        .map_err(|e| format!("hubert output: {e}"))?;
+                    if shape.len() != 3 {
+                        return Err(format!("unexpected hubert output shape: {:?}", shape));
+                    }
+                    (shape[1] as usize, shape[2] as usize, data.to_vec())
+                };
+
+                detected_dim = dim;
+                let t100 = t50 * 2;
+                let f_start = PAD_FRAMES_100.min(t100);
+                let f_take = expected_core_frames.min(t100.saturating_sub(f_start));
+                phone_acc.reserve(f_take * dim);
+                for f in f_start..(f_start + f_take) {
+                    let src_idx = f / 2;
+                    let row = &feats_50hz[src_idx * dim..(src_idx + 1) * dim];
+                    phone_acc.extend_from_slice(row);
+                }
+
+                pos = end;
             }
-            (shape[1] as usize, shape[2] as usize, data.to_vec())
+
+            // hubert_sess is dropped right here at block exit, freeing ~500MB-1GB RAM!
+            let frames = if detected_dim > 0 {
+                phone_acc.len() / detected_dim
+            } else {
+                0
+            };
+            (frames, detected_dim, phone_acc)
         };
 
-        // 2) Repeat features 2x along time axis: 50 Hz -> 100 Hz (`[1, T, D]`, D=768 for v2 / 256 for v1)
-        let t_frames = t50 * 2;
-        let mut phone = Vec::with_capacity(t_frames * feat_dim);
-        for frame in 0..t50 {
-            let row = &feats_50hz[frame * feat_dim..(frame + 1) * feat_dim];
-            phone.extend_from_slice(row);
-            phone.extend_from_slice(row);
+        if total_frames < 4 || feat_dim == 0 {
+            return Err("ekstraksi fitur ContentVec kosong".to_string());
         }
 
-        // 3) Extract F0 @ 100 Hz (10 ms hop) via pure-Rust YIN + apply semitone pitch shift
-        let raw_f0 = estimate_f0_yin_16k(samples_16k, t_frames);
+        // =====================================================================
+        // Phase 2: Pure-Rust YIN F0 extraction @ 100 Hz + semitone shift
+        // =====================================================================
+        let raw_f0 = estimate_f0_yin_16k(samples_16k, total_frames);
         let pitch_mult = 2.0f32.powf(f0_up_key / 12.0);
-        let mut pitchf = Vec::with_capacity(t_frames);
-        let mut pitch = Vec::with_capacity(t_frames);
+        let mut all_pitchf = Vec::with_capacity(total_frames);
+        let mut all_pitch = Vec::with_capacity(total_frames);
         for &f in &raw_f0 {
             let shifted = if f > 0.0 {
                 (f * pitch_mult).clamp(50.0, 1100.0)
             } else {
                 0.0
             };
-            pitchf.push(shifted);
-            pitch.push(quantize_f0_rvc(shifted));
+            all_pitchf.push(shifted);
+            all_pitch.push(quantize_f0_rvc(shifted));
         }
 
-        // 4) Build RVC v2 generator inputs: phone, phone_lengths, pitch, pitchf, ds, rnd
-        let phone_tensor = Tensor::from_array(([1usize, t_frames, feat_dim], phone))
-            .map_err(|e| format!("phone tensor: {e}"))?;
-        let len_tensor = Tensor::from_array(([1usize], vec![t_frames as i64]))
-            .map_err(|e| format!("phone_lengths tensor: {e}"))?;
-        let pitch_tensor = Tensor::from_array(([1usize, t_frames], pitch))
-            .map_err(|e| format!("pitch tensor: {e}"))?;
-        let pitchf_tensor = Tensor::from_array(([1usize, t_frames], pitchf))
-            .map_err(|e| format!("pitchf tensor: {e}"))?;
-        let ds_tensor = Tensor::from_array(([1usize], vec![speaker_id]))
-            .map_err(|e| format!("ds tensor: {e}"))?;
-        let rnd_data = deterministic_gaussian(192 * t_frames, 0x5A45_5853_4849_4101);
-        let rnd_tensor = Tensor::from_array(([1usize, 192usize, t_frames], rnd_data))
-            .map_err(|e| format!("rnd tensor: {e}"))?;
+        // =====================================================================
+        // Phase 3: Windowed RVC v2 Generator (2.0 s core + 0.25 s pad + crossfade)
+        // =====================================================================
+        const GEN_CORE_FRAMES: usize = 200; // 2.0 s
+        const GEN_PAD_FRAMES: usize = 25; // 0.25 s context each side
+        const XFADE_FRAMES: usize = 4; // 40 ms smooth overlap between windows
 
-        let raw_audio = {
-            let outputs = self
-                .voice_sess
-                .run(ort::inputs![
-                    "phone" => phone_tensor,
-                    "phone_lengths" => len_tensor,
-                    "pitch" => pitch_tensor,
-                    "pitchf" => pitchf_tensor,
-                    "ds" => ds_tensor,
-                    "rnd" => rnd_tensor
-                ])
-                .map_err(|e| format!("rvc voice run: {e}"))?;
-            let (_, pcm) = outputs[0]
-                .try_extract_tensor::<f32>()
-                .map_err(|e| format!("rvc audio extract: {e}"))?;
-            pcm.to_vec()
-        };
+        let (model_sr, full_raw_audio) = {
+            let mut voice_sess = build_low_ram_session(&self.voice_path, self.threads)?;
+            let mut stitched: Vec<f32> = Vec::new();
+            let mut detected_sr: u32 = 40_000;
+            let mut spf: usize = 400; // samples per 10ms frame
+            let mut f_pos = 0usize;
 
-        // 5) Auto-detect RVC generator sample rate (32k / 40k / 48k / 24k) from length ratio
-        let ratio = raw_audio.len() as f32 / samples_16k.len() as f32;
-        let model_sr = if ratio > 2.75 {
-            48_000
-        } else if ratio > 2.25 {
-            40_000
-        } else if ratio > 1.75 {
-            32_000
-        } else {
-            24_000
+            while f_pos < total_frames {
+                let f_end = (f_pos + GEN_CORE_FRAMES).min(total_frames);
+                let xfade_left = if f_pos > 0 { XFADE_FRAMES.min(f_pos) } else { 0 };
+                let core_with_xfade_start = f_pos - xfade_left;
+
+                let ctx_start = core_with_xfade_start.saturating_sub(GEN_PAD_FRAMES);
+                let ctx_end = (f_end + GEN_PAD_FRAMES).min(total_frames);
+                let ctx_len = ctx_end - ctx_start;
+
+                let phone_slice =
+                    all_phone[ctx_start * feat_dim..ctx_end * feat_dim].to_vec();
+                let pitch_slice = all_pitch[ctx_start..ctx_end].to_vec();
+                let pitchf_slice = all_pitchf[ctx_start..ctx_end].to_vec();
+                let rnd_data = deterministic_gaussian(
+                    192 * ctx_len,
+                    0x5A45_5853_4849_4101u64.wrapping_add(ctx_start as u64 * 9973),
+                );
+
+                let phone_tensor = Tensor::from_array(([1usize, ctx_len, feat_dim], phone_slice))
+                    .map_err(|e| format!("phone tensor: {e}"))?;
+                let len_tensor = Tensor::from_array(([1usize], vec![ctx_len as i64]))
+                    .map_err(|e| format!("phone_lengths tensor: {e}"))?;
+                let pitch_tensor = Tensor::from_array(([1usize, ctx_len], pitch_slice))
+                    .map_err(|e| format!("pitch tensor: {e}"))?;
+                let pitchf_tensor = Tensor::from_array(([1usize, ctx_len], pitchf_slice))
+                    .map_err(|e| format!("pitchf tensor: {e}"))?;
+                let ds_tensor = Tensor::from_array(([1usize], vec![speaker_id]))
+                    .map_err(|e| format!("ds tensor: {e}"))?;
+                let rnd_tensor = Tensor::from_array(([1usize, 192usize, ctx_len], rnd_data))
+                    .map_err(|e| format!("rnd tensor: {e}"))?;
+
+                let chunk_audio = {
+                    let outputs = voice_sess
+                        .run(ort::inputs![
+                            "phone" => phone_tensor,
+                            "phone_lengths" => len_tensor,
+                            "pitch" => pitch_tensor,
+                            "pitchf" => pitchf_tensor,
+                            "ds" => ds_tensor,
+                            "rnd" => rnd_tensor
+                        ])
+                        .map_err(|e| format!("rvc voice run: {e}"))?;
+                    let (_, pcm) = outputs[0]
+                        .try_extract_tensor::<f32>()
+                        .map_err(|e| format!("rvc audio extract: {e}"))?;
+                    pcm.to_vec()
+                };
+
+                if f_pos == 0 {
+                    // Auto-detect generator sample rate from samples-per-10ms-frame
+                    let est_spf = chunk_audio.len() as f32 / ctx_len as f32;
+                    if est_spf > 440.0 {
+                        spf = 480;
+                        detected_sr = 48_000;
+                    } else if est_spf > 360.0 {
+                        spf = 400;
+                        detected_sr = 40_000;
+                    } else if est_spf > 280.0 {
+                        spf = 320;
+                        detected_sr = 32_000;
+                    } else {
+                        spf = 240;
+                        detected_sr = 24_000;
+                    }
+                    stitched.reserve(total_frames * spf + spf * 4);
+                }
+
+                let trim_left = (core_with_xfade_start - ctx_start) * spf;
+                let keep_frames = f_end - core_with_xfade_start;
+                let keep_samples = keep_frames * spf;
+                let slice_start = trim_left.min(chunk_audio.len());
+                let slice_end = (slice_start + keep_samples).min(chunk_audio.len());
+                let valid = &chunk_audio[slice_start..slice_end];
+
+                let xfade_samples = (xfade_left * spf).min(stitched.len()).min(valid.len());
+                if xfade_samples > 0 {
+                    let base = stitched.len() - xfade_samples;
+                    for i in 0..xfade_samples {
+                        let t = i as f32 / xfade_samples as f32;
+                        let w_new = 0.5 - 0.5 * (PI * t).cos();
+                        stitched[base + i] = stitched[base + i] * (1.0 - w_new) + valid[i] * w_new;
+                    }
+                    stitched.extend_from_slice(&valid[xfade_samples..]);
+                } else {
+                    stitched.extend_from_slice(valid);
+                }
+
+                f_pos = f_end;
+            }
+            // voice_sess dropped here!
+            (detected_sr, stitched)
         };
 
         if model_sr == target_out_sr {
-            Ok(raw_audio)
+            Ok(full_raw_audio)
         } else {
             let mut res = StreamingResampler::new(model_sr, target_out_sr);
             let mut out = Vec::new();
-            res.process(&raw_audio, &mut out);
+            res.process(&full_raw_audio, &mut out);
             Ok(out)
         }
     }
@@ -389,11 +519,10 @@ pub fn quantize_f0_rvc(f0_hz: f32) -> i64 {
 }
 
 /// Fast, self-contained YIN fundamental frequency (F0) tracker at 16 kHz / 10 ms hop (`160` samples).
-/// Detects speech pitch in `[50 Hz, 1100 Hz]` with parabolic lag refinement and 3-frame median filter.
 pub fn estimate_f0_yin_16k(samples: &[f32], num_frames: usize) -> Vec<f32> {
     const SR: f32 = FRONTEND_SR as f32;
     const WIN: usize = 640; // 40 ms window supports down to ~50 Hz
-    const HALF_WIN: usize = WIN / 2; // 320 samples (50 Hz max lag)
+    const HALF_WIN: usize = WIN / 2;
     const TAU_MIN: usize = 14; // ~1142 Hz
     const TAU_MAX: usize = 320; // 50 Hz
     const YIN_THRESH: f32 = 0.18;
@@ -411,14 +540,12 @@ pub fn estimate_f0_yin_16k(samples: &[f32], num_frames: usize) -> Vec<f32> {
         }
         let seg = &samples[start..start + WIN];
 
-        // Skip silence / breath floor
         let energy: f32 = seg.iter().map(|&x| x * x).sum::<f32>() / WIN as f32;
         if energy < 1e-5 {
             *slot = 0.0;
             continue;
         }
 
-        // YIN difference function d(tau)
         diff[0] = 0.0;
         for tau in 1..=TAU_MAX {
             let mut sum = 0.0f32;
@@ -429,7 +556,6 @@ pub fn estimate_f0_yin_16k(samples: &[f32], num_frames: usize) -> Vec<f32> {
             diff[tau] = sum;
         }
 
-        // Cumulative mean normalized difference function
         cmnd[0] = 1.0;
         let mut running = 0.0f32;
         for tau in 1..=TAU_MAX {
@@ -441,7 +567,6 @@ pub fn estimate_f0_yin_16k(samples: &[f32], num_frames: usize) -> Vec<f32> {
             };
         }
 
-        // Find first local minimum below YIN_THRESH
         let mut best_tau = 0usize;
         let mut tau = TAU_MIN;
         while tau < TAU_MAX {
@@ -460,7 +585,6 @@ pub fn estimate_f0_yin_16k(samples: &[f32], num_frames: usize) -> Vec<f32> {
             continue;
         }
 
-        // Parabolic interpolation around best_tau
         let refined = if best_tau > TAU_MIN && best_tau < TAU_MAX {
             let s0 = cmnd[best_tau - 1];
             let s1 = cmnd[best_tau];
@@ -479,7 +603,6 @@ pub fn estimate_f0_yin_16k(samples: &[f32], num_frames: usize) -> Vec<f32> {
         *slot = if (50.0..=1100.0).contains(&f0) { f0 } else { 0.0 };
     }
 
-    // 3-frame median filter removes single-frame octave glitches
     if num_frames < 3 {
         return raw;
     }
@@ -492,11 +615,9 @@ pub fn estimate_f0_yin_16k(samples: &[f32], num_frames: usize) -> Vec<f32> {
     smooth
 }
 
-/// Deterministic Box-Muller standard normal noise `N(0, 1)` for RVC `rnd` tensor.
 fn deterministic_gaussian(len: usize, seed: u64) -> Vec<f32> {
     let mut state = seed;
     let mut next_u = || -> f32 {
-        // xorshift64*
         state ^= state >> 12;
         state ^= state << 25;
         state ^= state >> 27;
@@ -537,11 +658,11 @@ impl Track3Pipeline {
         speaker_encoder: Option<&Path>,
         threads: usize,
     ) -> Result<Self, String> {
-        let content_sess = build_session(content_encoder, threads)?;
-        let acoustic_sess = build_session(acoustic_f0, threads)?;
-        let vocoder_sess = build_session(vocoder_istft, threads)?;
+        let content_sess = build_low_ram_session(content_encoder, threads)?;
+        let acoustic_sess = build_low_ram_session(acoustic_f0, threads)?;
+        let vocoder_sess = build_low_ram_session(vocoder_istft, threads)?;
         let speaker_sess = match speaker_encoder {
-            Some(p) if p.exists() => Some(build_session(p, threads)?),
+            Some(p) if p.exists() => Some(build_low_ram_session(p, threads)?),
             _ => None,
         };
         Ok(Self {
@@ -630,7 +751,10 @@ impl Track3Pipeline {
             let (shape, data) = outputs[0]
                 .try_extract_tensor::<f32>()
                 .map_err(|e| format!("content_encoder output: {e}"))?;
-            (shape.iter().map(|&d| d as usize).collect::<Vec<_>>(), data.to_vec())
+            (
+                shape.iter().map(|&d| d as usize).collect::<Vec<_>>(),
+                data.to_vec(),
+            )
         };
 
         let ppg_in =
@@ -683,14 +807,21 @@ impl Track3Pipeline {
     }
 }
 
-fn build_session(model_path: &Path, num_threads: usize) -> Result<Session, String> {
+/// Builds a mobile-friendly ONNX Runtime session minimizing peak RAM on Android.
+fn build_low_ram_session(model_path: &Path, num_threads: usize) -> Result<Session, String> {
     let env = ort_environment()?;
     Session::builder(env)
         .map_err(|e| format!("session builder: {e}"))?
-        .with_optimization_level(GraphOptimizationLevel::Level3)
+        .with_optimization_level(GraphOptimizationLevel::Level2)
         .map_err(|e| format!("opt level: {e}"))?
+        .with_memory_pattern(false)
+        .map_err(|e| format!("memory pattern: {e}"))?
+        .with_parallel_execution(false)
+        .map_err(|e| format!("parallel exec: {e}"))?
         .with_intra_threads(num_threads)
         .map_err(|e| format!("intra threads: {e}"))?
+        .with_inter_threads(1)
+        .map_err(|e| format!("inter threads: {e}"))?
         .with_execution_providers([XNNPACK::default().build(), CPU::default().build()])
         .map_err(|e| format!("execution providers: {e}"))?
         .commit_from_file(model_path)

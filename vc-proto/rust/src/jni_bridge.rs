@@ -223,18 +223,41 @@ pub extern "system" fn Java_com_azenith_vcproto_NativeVcEngine_nativeProcessClip
     }
     let mut in_buf = vec![0i16; len as usize];
     if env.get_short_array_region(&input, 0, &mut in_buf).is_err() {
+        eng.set_last_error("JNI get_short_array_region gagal".to_string());
         return std::ptr::null_mut();
     }
-    let Ok(out_buf) = eng.process_clip_i16(&in_buf) else {
-        return std::ptr::null_mut();
+    eng.clear_last_error();
+    let out_buf = match eng.process_clip_i16(&in_buf) {
+        Ok(buf) => buf,
+        Err(e) => {
+            eng.set_last_error(e);
+            return std::ptr::null_mut();
+        }
     };
     let Ok(arr) = env.new_short_array(out_buf.len() as jint) else {
+        eng.set_last_error("JNI new_short_array gagal".to_string());
         return std::ptr::null_mut();
     };
     if env.set_short_array_region(&arr, 0, &out_buf).is_err() {
+        eng.set_last_error("JNI set_short_array_region gagal".to_string());
         return std::ptr::null_mut();
     }
     arr.into_raw()
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_com_azenith_vcproto_NativeVcEngine_nativeGetLastError(
+    env: JNIEnv,
+    _class: JClass,
+    handle: jlong,
+) -> jstring {
+    let msg = match unsafe { (handle as *mut VcEngine).as_ref() } {
+        Some(eng) => eng.last_error(),
+        None => "null handle",
+    };
+    env.new_string(msg)
+        .map(|s| s.into_raw())
+        .unwrap_or(std::ptr::null_mut())
 }
 
 /// Writes `[chunks_processed, last_process_us, avg_rtf, active_mode, neural_loaded]` into `out_stats`.

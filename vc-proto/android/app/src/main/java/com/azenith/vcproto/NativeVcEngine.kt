@@ -69,6 +69,11 @@ class NativeVcEngine(
         return nativeProcessClip(handle, input)
     }
 
+    fun getLastError(): String {
+        if (handle == 0L) return "released"
+        return nativeGetLastError(handle)
+    }
+
     fun readStats(): VcEngineStats {
         if (handle == 0L) return VcEngineStats()
         if (!nativeGetStats(handle, statsScratch)) return VcEngineStats()
@@ -163,6 +168,9 @@ class NativeVcEngine(
             handle: Long,
             input: ShortArray,
         ): ShortArray?
+
+        @JvmStatic
+        private external fun nativeGetLastError(handle: Long): String
 
         @JvmStatic
         private external fun nativeGetStats(handle: Long, outStats: FloatArray): Boolean

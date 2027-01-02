@@ -23,6 +23,7 @@ import android.media.AudioRecord
 import android.media.AudioTrack
 import android.media.MediaRecorder
 import android.os.Process
+import android.util.Log
 import java.io.File
 import java.io.FileOutputStream
 import java.nio.ByteBuffer
@@ -146,18 +147,23 @@ class VoiceClipController(
         onStart()
         Thread({
             try {
+                Log.i("AZenithVC", "processRecordedClip start: samples=${input.size} (${input.size / recordSampleRate.toFloat()}s)")
                 val out = engine.processClip(input)
                 if (out == null || out.isEmpty()) {
-                    onError("Proses Rust mengembalikan hasil kosong")
+                    val detail = engine.getLastError().ifBlank { "hasil kosong" }
+                    Log.e("AZenithVC", "processRecordedClip failed: $detail")
+                    onError("Rust error: $detail")
                 } else {
                     processedClip = out
                     val outFile = File(outputDir, "clip_processed.wav")
                     runCatching { writeWav(outFile, out, outputSampleRate) }
                     val stats = engine.readStats()
                     val durSec = out.size.toFloat() / outputSampleRate.toFloat()
+                    Log.i("AZenithVC", "processRecordedClip done: out=${out.size} samples, ${stats.lastProcessUs / 1000f}ms, rtf=${stats.avgRtf}")
                     onComplete(stats, durSec, outFile.absolutePath)
                 }
             } catch (t: Throwable) {
+                Log.e("AZenithVC", "processRecordedClip exception", t)
                 onError(t.message ?: t.javaClass.simpleName)
             } finally {
                 processing.set(false)

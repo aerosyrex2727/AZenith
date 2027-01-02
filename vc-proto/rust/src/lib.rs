@@ -74,6 +74,7 @@ pub struct VcEngine {
     scratch_f32: Vec<f32>,
     stats: EngineStats,
     rtf_ema: f32,
+    last_error: String,
 }
 
 impl VcEngine {
@@ -98,7 +99,20 @@ impl VcEngine {
                 ..Default::default()
             },
             rtf_ema: 0.0,
+            last_error: String::new(),
         }
+    }
+
+    pub fn last_error(&self) -> &str {
+        &self.last_error
+    }
+
+    pub fn set_last_error(&mut self, msg: String) {
+        self.last_error = msg;
+    }
+
+    pub fn clear_last_error(&mut self) {
+        self.last_error.clear();
     }
 
     pub fn set_mode(&mut self, mode: VcMode) {
